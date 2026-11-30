@@ -1,7 +1,8 @@
-// 联机进贡映射无头回归：pairQuota/drawnFrom + 抽排“已满/剩X/Y”显示与热区抑制
+// 联机进贡映射与联机视图无头回归：pairQuota/drawnFrom + 抽排“已满/剩X/Y”显示与热区抑制
 // 场景：A 独食抽牌方向（winners=1，多败方行，cap/got 生效、抽满置灰无热区）
 //       B 独食被抽方向（winners=3，单排，跨胜方合计不得置灰，保持“N 张”）
 //       C 2v2（pairQuota=null，行为不变）  D 旧后端（不下发 pairQuota，行为不变）
+//       E–M：重抽配额、联机抽还贡、总结页、主菜单/大厅、deadlineIn 时钟偏差
 // 用法：node test/online-tribute-map.js（exit 0=PASS）
 const fs = require('fs');
 const path = require('path');
@@ -374,6 +375,16 @@ function run() {
     'L: 快速开局应发 {t:"quick",rounds:8,重贡}，实际 sent=' + JSON.stringify(sent) + ' pending=' + JSON.stringify(S.pending));
   ok(S.lobby && S.lobby.kind === 'quick', 'L: 点快速开局后应显示准备面板，实际 ' + JSON.stringify(S.lobby));
 
+  // ---- 场景 M：服务端绝对 deadline 已过期、但 deadlineIn 仍有剩余，客户端不能把计时清零 ----
+  handlers.message({
+    t: 'state', room: 'AB12', phase: 'play', round: 1, rounds: 8,
+    seats: [0, 1, 2, 3].map(i => ({ name: 'P' + i, ready: true, score: 0, count: 13 })),
+    youSeatRel: 0, hand: [], trickPlays: [], turn: 1, combo: null,
+    firstPlayPending: false, over: false,
+    deadline: Date.now() - 60000, deadlineIn: 9000, host: true
+  });
+  ok(S.timer.left >= 8, 'M: deadlineIn 有剩余时倒计时不应被绝对 deadline 清零，实际 ' + S.timer.left);
+
   const lines = [];
   lines.push('场景A（独食抽牌方向 cap/got/置灰/热区抑制）: ' + (fails.filter(f => f[0] === 'A').length ? 'FAIL' : 'PASS'));
   lines.push('场景B（被抽方向单排不误判置灰）: ' + (fails.filter(f => f[0] === 'B').length ? 'FAIL' : 'PASS'));
@@ -387,6 +398,7 @@ function run() {
   lines.push('场景J（总结页回开始界面退房）: ' + (fails.filter(f => f[0] === 'J').length ? 'FAIL' : 'PASS'));
   lines.push('场景K（主菜单无单机入口）: ' + (fails.filter(f => f[0] === 'K').length ? 'FAIL' : 'PASS'));
   lines.push('场景L（大厅快速开局 quick 协议）: ' + (fails.filter(f => f[0] === 'L').length ? 'FAIL' : 'PASS'));
+  lines.push('场景M（deadlineIn 剩余时间优先，时钟偏差不清零）: ' + (fails.filter(f => f[0] === 'M').length ? 'FAIL' : 'PASS'));
   if (fails.length) { lines.push('FAILURES:'); fails.forEach(f => lines.push(' - ' + f)); }
   else lines.push('CHECK-PASS');
   console.log(lines.join('\n'));

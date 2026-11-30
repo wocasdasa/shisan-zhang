@@ -32,9 +32,9 @@ module.exports = function () {
   function rankText(r) { return RANK_TXT[r] || String(r); }
   function isRed(c) { return c.s === 0 || c.s === 2; }
 
-  // 竖屏/横屏共用同一套几何语义：座位牌 176×64 沿桌边一行、出牌区居中偏上、
-  // 手牌底排居中、操作条底部成组。横屏设计高恒为 750（宽随屏幕比例伸缩），
-  // 所以这套「以底边为锚」的绝对节奏在两种方向都成立（竖屏 1334 高只是上下更宽松）。
+  // 竖屏/横屏共用同一套几何语义：北家座位上边居中、西/东贴左右边线垂直居中、
+  // 南家座位在底部操作条左侧；出牌区居中偏上、手牌底排居中。横屏设计高恒为 750
+  // （宽随屏幕比例伸缩），所以这套「以底边为锚」的绝对节奏在两种方向都成立（竖屏 1334 高只是上下更宽松）。
   function layout(H) {
     var landscape = (state.W / H) >= 1.2;
     var headerH = 118;                 // 第二排工具 chip 需要高度（托管/记牌/更多）
@@ -42,15 +42,17 @@ module.exports = function () {
     var rowY = headerH + 8;            // 顶排座位牌紧贴页头下沿
     var handY = H - 152;               // 手牌顶边：底部留 手牌 100 + 52 边距（手牌贴底排）
     var tableTop = rowY + seatH + 8;   // 内框顶边顺到顶排座位牌之下（不再横穿座位牌/抽牌扇形）
+    var tableBottom = handY - 96;
+    var sideY = Math.round(tableTop + (tableBottom - tableTop) / 2 - seatH / 2);
     return {
       H: H,
       headerH: headerH,
       landscape: landscape,
-      table: { top: tableTop, bottom: handY - 96 },
+      table: { top: tableTop, bottom: tableBottom },
       seats: {
         north: { x: state.W / 2 - seatW / 2, y: rowY, w: seatW, h: seatH },
-        west: { x: 22, y: rowY, w: seatW, h: seatH },
-        east: { x: state.W - 22 - seatW, y: rowY, w: seatW, h: seatH },
+        west: { x: 22, y: sideY, w: seatW, h: seatH },
+        east: { x: state.W - 22 - seatW, y: sideY, w: seatW, h: seatH },
         // 自家座位牌回到操作条左侧（底部整条带子仍是手牌）；操作条整组避开它、往右排
         south: { x: 20, y: (H - 232) + (74 - seatH) / 2, w: 148, h: seatH }
       },

@@ -1188,7 +1188,10 @@
 
     if (v.phase === 'play') {
       S.hint = v.turn === 0 ? (v.combo ? '轮到你，压不过可过牌' : '你起手，必须出牌') : SEAT_NAMES[v.turn] + ' 出牌中';
-      if (v.deadline) startNetTimer(v.deadline);
+      var remainMs = (typeof v.deadlineIn === 'number')
+        ? v.deadlineIn
+        : (v.deadline ? Math.max(0, v.deadline - Date.now()) : 0);
+      if (remainMs > 0) startNetTimer(Date.now() + remainMs);
       else clearTurnTimer();
       if (v.turn === 0) armAuto();
     } else {

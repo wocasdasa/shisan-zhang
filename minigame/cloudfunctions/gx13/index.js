@@ -102,6 +102,7 @@ function viewFor(room, viewer) {
     firstPlayPending: g ? !!g.firstPlayPending : false,
     over: g ? !!g.over : false,
     deadline: room.deadline || 0,
+    deadlineIn: room.deadline ? Math.max(0, room.deadline - Date.now()) : 0,
     firstTurn: !!room.firstTurn,
     host: room.hostSeat === viewer,
     canStart: room.phase === 'wait' && room.hostSeat === viewer && humanCount(room) >= 1,

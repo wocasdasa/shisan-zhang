@@ -163,7 +163,7 @@ node server/index.js            # 默认 8787，PORT/HOST 环境变量可改
 | `node tools/shot-matrix.js --compare .tools/vis-a .tools/vis-b` | 两套截图矩阵逐模式比对（`WIN=1334,750` 跑横屏，游戏真实朝向） |
 | `node tools/wss-smoke.js ws://127.0.0.1:8787` | 联机冒烟：握手 → 建房 → 发言往返；`wss://` 与 `--insecure` 支持自签 |
 | `node tools/cloud-selftest.js` | **云函数本地回归**：建房、发牌、完整一局、结算、第二局进贡 |
-| `node tools/cloud-feature-test.js` | 云函数 27 项协议回归：quick/chat/rename/dissolve/rejoin/kick/离开托管/删房/锁初始化 |
+| `node tools/cloud-feature-test.js` | 云函数 28 项协议回归：quick/chat/rename/dissolve/rejoin/kick/离开托管/删房/锁初始化/剩余时间 |
 | `node tools/smoke-cloud-tribute.js` | 云函数进贡三场景回归 |
 | `node tools/test-lock.js` | 云函数 20 并发锁测试 |
 | `node tools/test-tribute-quick.js` | 云函数进贡快速流程（手牌恒 13 张） |
@@ -224,7 +224,7 @@ node server/index.js            # 默认 8787，PORT/HOST 环境变量可改
 
 **断线**：微信云开发用 `rejoin` 按 openid 找回原座位；本地 WebSocket 才用 `key`，断开后座位保留 90 秒，期间轮到该座位由超时逻辑代打。
 
-`state` 关键字段：`room, phase, round, rounds, seats[], hand[], trickPlays[], turn, combo, deadline, host, canStart, lastEvent, chat[]`。
+`state` 关键字段：`room, phase, round, rounds, seats[], hand[], trickPlays[], turn, combo, deadline, deadlineIn, host, canStart, lastEvent, chat[]`。`deadlineIn` 是服务端算好的剩余毫秒，客户端优先用它，避免手机时钟偏差把倒计时算成 0。
 **所有座位索引都是「相对座位」**：`rel(seat) = (seat - 你的座位 + 4) % 4`，你的位置恒为 0，逆时针依次 1/2/3。
 
 ### 6.1 辅助与留存功能（1.0.2）

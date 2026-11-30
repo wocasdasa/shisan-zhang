@@ -601,7 +601,10 @@ module.exports = function (B) {
     // 常驻右侧的轻量发言浮层：不铺全屏、不压手牌/操作条，打开时仍可继续出牌
     var pw = Math.min(320, state.W - 32);
     var ph = 300;
-    var px = state.W - 16 - pw;
+    // 座位牌已移到左右边线中线：面板贴在东家左侧收，避免盖住头像
+    var east = L.seats && L.seats.east;
+    var px = Math.min(state.W - 16 - pw, east ? east.x - 12 - pw : state.W - 16 - pw);
+    px = Math.max(16, px);
     var py = Math.max(L.table.top + 8, L.actions.y - 12 - ph);
     var panelH = Math.min(ph, L.actions.y - 12 - py);
     if (S.chatT0) {

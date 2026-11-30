@@ -83,6 +83,7 @@ async function main() {
   ok(quick.state && quick.state.hand.length === 13, 'quick hand 13', quick.state && quick.state.hand.length)
   ok(quick.state.seats.filter((s) => s.ai).length === 3, 'quick 3 AI')
   ok(quick.state.phase === 'deal' || quick.state.phase === 'play', 'quick phase', quick.state.phase)
+  ok(typeof quick.state.deadlineIn === 'number' && quick.state.deadlineIn > 0, 'quick deadlineIn', quick.state.deadlineIn)
   const quickRoom = quick.room
   ok(store.gx13_rooms[quickRoom] && store.gx13_rooms[quickRoom].lockAt === 0, 'quick lockAt initialized')
   const prop = await as('openid_A', { action: 'chat', room: quickRoom, kind: 'prop', prop: 'egg', target: 1 })
