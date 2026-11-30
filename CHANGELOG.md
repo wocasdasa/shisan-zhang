@@ -16,6 +16,7 @@
 - 客户端 `net.js` 微信端默认云开发（`wx.cloud.callFunction` + 800ms `state` 轮询）；浏览器预览仍走 WebSocket，互不影响
 - 云开发模式不再跑 WebSocket 心跳，避免 60 秒无入站消息误判断线；`roomClosed/roomMissing` 直接回大厅，不无限重连
 - 修复「点快速开局后立刻回到大厅并提示房间不存在或已解散」：旧房间迟到的 `state` 回包不再清空新房间；`quick` 后首次 `roomMissing` 会隔 800ms 再确认一次，避免云数据库读写延迟误踢
+- 修复房内发言/道具（砸蛋、西红柿、送花）/出牌/准备请求把当前房号覆盖成空的问题，这类操作不再被云函数判成「房间不存在」并退回大厅
 - 发言/改名/解散全部走云函数；`dissolve` 仅房主可执行，其他人收到 `roomClosed`
 - `minigame/js/config.js` 默认 `CLOUD_ON: true`、`CLOUD_ENV: 'cloud1-d7g8xcknn7afb1637'`
 - 云函数已部署到真实环境 `cloud1-d7g8xcknn7afb1637`（14 文件 / 29.9 KB）；本地回归 `cloud-selftest`、`cloud-feature-test`（27 项）、`smoke-cloud-tribute`、`test-lock`、`test-tribute-quick` 全部通过

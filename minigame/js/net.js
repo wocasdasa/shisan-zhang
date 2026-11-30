@@ -334,7 +334,9 @@
       target: obj.target,
       name: obj.name,
       cfg: obj.cfg,
-      room: obj.room,
+      // 房内操作（发言/道具/出牌/准备…）自身不带 room，必须回落到当前房间；
+      // 直接写 obj.room 会在 undefined 时覆盖 cloudCall 的默认房号，导致云函数报 roomMissing 并退房。
+      room: obj.room || cloudRoom,
       key: obj.key
     };
     var seq = roomSeq;
