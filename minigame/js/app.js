@@ -51,6 +51,7 @@
     chatTab: 'emoji',
     chatT0: 0,
     chatTarget: 1,
+    propMenu: null,    // 点对手头像弹出的快捷道具面板：{rel}
     propFx: null,      // {from,target,prop,t0}
     // 辅助与面板
     auto: false,          // 托管
@@ -506,6 +507,21 @@
     P.markDirty();
   }
 
+  // 点头像直接开小面板：只在联机对局里，目标必须是真人或机器人座位
+  function canPropAt(rel) {
+    if (S.mode !== 'online' || !S.room || S.phase !== 'play') return false;
+    var s = S.seats && S.seats[rel];
+    return !!(rel >= 1 && rel <= 3 && s && !s.isYou && (s.online || s.ai));
+  }
+
+  function openPropMenu(rel) {
+    if (!canPropAt(rel)) { toast('这个位置还没有玩家'); return; }
+    S.propMenu = { rel: rel };
+    S.chatTarget = rel;
+    S.chatOpen = false;
+    P.markDirty();
+  }
+
   // ---------- 本地存档（战绩 / 引导 / 震动 / 皮肤） ----------
   function storageGet(key, def) {
     try {
@@ -920,6 +936,7 @@
     S.waitRoom = false;
     S.lobby = { kind: 'entry', url: NET.defaultUrl(), err: '', code: '' };
     S.phase = 'lobby';
+    S.propMenu = null;
     bindNet();
     P.markDirty();
   }
@@ -965,6 +982,7 @@
     S.chatOpen = false;
     S.chatTab = 'emoji';
     S.chatT0 = 0;
+    S.propMenu = null;
     S.testMenu = false;
     S.testDeck = false;
     P.markDirty();
@@ -1188,6 +1206,7 @@
       S.chatTab = 'emoji';
       S.chatT0 = 0;
     }
+    if (S.phase !== 'play') S.propMenu = null;
 
     var plays = S.game ? S.game.trickPlays.length : 0;
     if (plays > (S.prevPlays || 0)) {
@@ -1974,6 +1993,13 @@
     if (h.act === 'chatTabPhrase') { S.chatTab = 'phrase'; P.markDirty(); return; }
     if (h.act === 'chatTabProp') { S.chatTab = 'prop'; P.markDirty(); return; }
     if (h.act === 'chatTarget') { S.chatTarget = h.rel; P.markDirty(); return; }
+    if (h.act === 'propMenuOpen') { openPropMenu(h.rel); return; }
+    if (h.act === 'propMenuClose') { S.propMenu = null; P.markDirty(); return; }
+    if (h.act === 'propMenuSend') {
+      var rel = S.propMenu ? S.propMenu.rel : S.chatTarget;
+      sendProp(h.prop, rel);
+      return;
+    }
     if (h.act === 'chatEmoji') { sendChat('emoji', h.text); return; }
     if (h.act === 'chatText') { sendChat('text', h.text); return; }
     if (h.act === 'chatProp') { sendProp(h.prop, S.chatTarget); return; }
@@ -2423,6 +2449,13 @@
           { rel: 0, kind: 'prop', prop: 'flower', target: 2, text: '花', ts: t0c - 600 }
         ];
       }
+    }
+    // 预览用：&propMenu=1 直接展开某位对手头像上的快捷道具面板
+    if (typeof window !== 'undefined' && window.location &&
+        /propMenu=1/.test(window.location.search || '')) {
+      S.propMenu = { rel: 2 };
+      S.chatTarget = 2;
+      S.chatOpen = false;
     }
     // 预览用：&settle=1 停在结算页，核对分享/复盘按钮与连胜文案
     if (typeof window !== 'undefined' && window.location &&

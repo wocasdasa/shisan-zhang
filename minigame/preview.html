@@ -3349,6 +3349,29 @@ module.exports = function (B) {
     ctx.restore();
     txt(ctx, SEAT_NAMES[p].charAt(0), ax, ay + 1, compact ? 15 : 17, active ? C.gold : C.text, 'center', 700);
 
+    // 联机对局中：对手头像可点，弹出送花/砸蛋快捷面板；小礼盒是入口提示
+    var seatInfo = S.seats && S.seats[p];
+    var canProp = S.mode === 'online' && S.room && S.phase === 'play' && p !== 0 &&
+      seatInfo && !seatInfo.isYou && (seatInfo.online || seatInfo.ai);
+    if (canProp) {
+      var brx = ax + ar * 0.72, bry = ay - ar * 0.72, brr = 9;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(brx, bry, brr, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(10,20,34,0.95)';
+      ctx.fill();
+      ctx.strokeStyle = C.gold;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.restore();
+      txt(ctx, '🎁', brx, bry + 1, 10, C.gold, 'center', 600);
+      hits.push({
+        x: ax - ar - 4, y: ay - ar - 4,
+        w: (ar + 4) * 2, h: (ar + 4) * 2,
+        act: 'propMenuOpen', rel: p
+      });
+    }
+
     // 该家刚出牌：一圈金色脉冲
     if (S.fx && S.fx.seatPlay && S.fx.seatPlay.p === p) {
       var pe = fxProgress(S, 'seatPlay', 420);
@@ -3781,6 +3804,7 @@ module.exports = function (B) {
   var C = B.C;
   var GUIDE_PAGES = B.GUIDE_PAGES;
   var SEAT_NAMES = B.SEAT_NAMES;
+  var SEAT_POS = B.SEAT_POS;
   var SUIT = B.SUIT;
   var box = B.box;
   var drawBack = B.drawBack;
@@ -4476,7 +4500,7 @@ module.exports = function (B) {
         txt(ctx, p.label, x + pW / 2, y + 49, 12, C.gold, 'center', 600);
         hits.push({ x: x, y: y, w: pW, h: 62, act: 'chatProp', prop: p.key });
       });
-      txt(ctx, '点一下直接发出 · 不设冷却', px + 14, gridY + 118, 11, C.dim, 'left');
+      txt(ctx, '点对手头像可直达 · 不设冷却', px + 14, gridY + 118, 11, C.dim, 'left');
     }
 
     // 打字入口固定在小面板底部
@@ -4484,6 +4508,60 @@ module.exports = function (B) {
     box(ctx, px + 14, typeY, pw - 28, typeH, 8, C.btn, C.panelLine);
     txt(ctx, '✎ 打字发言（≤16 字）', px + pw / 2, typeY + typeH / 2, 12, C.text, 'center', 600);
     hits.push({ x: px + 14, y: typeY, w: pw - 28, h: typeH, act: 'chatType' });
+  }
+
+  // 点对手头像弹出的快捷道具面板：贴近该座位，点空白关闭
+  function propMenu(ctx, S, L, hits) {
+    var m = S.propMenu;
+    if (!m) return;
+    var rect = L.seats[SEAT_POS[m.rel]];
+    if (!rect) return;
+    var w = 262, h = 116;
+    var pos = SEAT_POS[m.rel];
+    var x, y;
+    if (pos === 'north') {
+      // 横屏顶部空间够：放在北家右侧，避开中央出牌区；竖屏放在座位下方
+      x = L.landscape ? rect.x + rect.w + 12 : rect.x + rect.w / 2 - w / 2;
+      y = L.landscape ? rect.y : rect.y + rect.h + 34;
+    } else if (pos === 'east') {
+      x = rect.x - w - 12;
+      y = rect.y + rect.h + 12;
+    } else {
+      x = rect.x + rect.w + 12;
+      y = rect.y + rect.h + 12;
+    }
+    x = Math.max(12, Math.min(state.W - w - 12, x));
+    var minY = (pos === 'north' && L.landscape) ? 12 : L.table.top + 8;
+    y = Math.max(minY, Math.min(L.actions.y - h - 12, y));
+
+    // 空白处点一下只关面板，不误触下面的牌桌
+    hits.push({ x: 0, y: 0, w: state.W, h: L.H, act: 'propMenuClose' });
+
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.5)';
+    ctx.shadowBlur = 18;
+    box(ctx, x, y, w, h, 14, 'rgba(12,24,40,0.98)', C.gold);
+    ctx.restore();
+
+    txt(ctx, '给 ' + chatName(S, m.rel) + ' · 不设冷却', x + 14, y + 22, 13, C.gold, 'left', 600);
+    box(ctx, x + w - 34, y + 7, 26, 26, 8, 'rgba(216,179,106,0.12)', C.panelLine);
+    txt(ctx, '×', x + w - 21, y + 20, 17, C.dim, 'center');
+    hits.push({ x: x + w - 34, y: y + 7, w: 26, h: 26, act: 'propMenuClose' });
+
+    var props = [
+      { key: 'egg', icon: '🥚', label: '砸蛋' },
+      { key: 'tomato', icon: '🍅', label: '西红柿' },
+      { key: 'flower', icon: '💐', label: '送花' }
+    ];
+    var gap = 6, pW = (w - 28 - gap * 2) / 3, pH = 58, py = y + 36;
+    props.forEach(function (p, i) {
+      var bx = x + 14 + i * (pW + gap);
+      box(ctx, bx, py, pW, pH, 10, C.btn, C.panelLine);
+      txt(ctx, p.icon, bx + pW / 2, py + 18, 22, C.text, 'center');
+      txt(ctx, p.label, bx + pW / 2, py + 42, 11.5, C.gold, 'center', 600);
+      hits.push({ x: bx, y: py, w: pW, h: pH, act: 'propMenuSend', prop: p.key });
+    });
+    txt(ctx, '点一下直接发出 · 可连点', x + 14, y + 108, 10.5, C.dim, 'left');
   }
 
   // 牌桌上冒出的最近发言（8 秒内、最多 3 条），从手牌左侧向上堆
@@ -4792,7 +4870,7 @@ module.exports = function (B) {
     hits.push({ x: state.W / 2 + 10, y: by, w: bw, h: bh, act: 'askNo' });
   }
 
-  return { tribute, settle, menu, summary, testPanel, toast, lobbyPanel, roomPanel, chatName, chatPanel, chatBubbles, remainByRank, recordStrip, toolButton, toolsDrawer, statsPanel, replayPanel, cardLine, guidePanel, pausePanel, askPanel };
+  return { tribute, settle, menu, summary, testPanel, toast, lobbyPanel, roomPanel, chatName, chatPanel, propMenu, chatBubbles, remainByRank, recordStrip, toolButton, toolsDrawer, statsPanel, replayPanel, cardLine, guidePanel, pausePanel, askPanel };
 };
 });
 
@@ -4824,6 +4902,7 @@ define("js/views.js", function (require, module, exports) {
   var lobbyPanel = P.lobbyPanel;
   var menu = P.menu;
   var pausePanel = P.pausePanel;
+  var propMenu = P.propMenu;
   var recordStrip = P.recordStrip;
   var replayPanel = P.replayPanel;
   var roomPanel = P.roomPanel;
@@ -4888,6 +4967,7 @@ define("js/views.js", function (require, module, exports) {
     if (S.waitRoom) roomPanel(ctx, S, L, hits);
     if (S.waitRoom) fxOverlay(ctx, S, L, H);
     if (S.chatOpen && (S.phase === 'play' || S.phase === 'tribute' || S.phase === 'wait')) chatPanel(ctx, S, L, hits);
+    if (S.propMenu) propMenu(ctx, S, L, hits);
     if (S.toolsOpen) toolsDrawer(ctx, S, L, hits);
     if (S.pauseOpen) pausePanel(ctx, S, L, hits);
     if (S.statsOpen) statsPanel(ctx, S, L, hits);
@@ -4961,6 +5041,7 @@ define("js/app.js", function (require, module, exports) {
     chatTab: 'emoji',
     chatT0: 0,
     chatTarget: 1,
+    propMenu: null,    // 点对手头像弹出的快捷道具面板：{rel}
     propFx: null,      // {from,target,prop,t0}
     // 辅助与面板
     auto: false,          // 托管
@@ -5416,6 +5497,21 @@ define("js/app.js", function (require, module, exports) {
     P.markDirty();
   }
 
+  // 点头像直接开小面板：只在联机对局里，目标必须是真人或机器人座位
+  function canPropAt(rel) {
+    if (S.mode !== 'online' || !S.room || S.phase !== 'play') return false;
+    var s = S.seats && S.seats[rel];
+    return !!(rel >= 1 && rel <= 3 && s && !s.isYou && (s.online || s.ai));
+  }
+
+  function openPropMenu(rel) {
+    if (!canPropAt(rel)) { toast('这个位置还没有玩家'); return; }
+    S.propMenu = { rel: rel };
+    S.chatTarget = rel;
+    S.chatOpen = false;
+    P.markDirty();
+  }
+
   // ---------- 本地存档（战绩 / 引导 / 震动 / 皮肤） ----------
   function storageGet(key, def) {
     try {
@@ -5830,6 +5926,7 @@ define("js/app.js", function (require, module, exports) {
     S.waitRoom = false;
     S.lobby = { kind: 'entry', url: NET.defaultUrl(), err: '', code: '' };
     S.phase = 'lobby';
+    S.propMenu = null;
     bindNet();
     P.markDirty();
   }
@@ -5875,6 +5972,7 @@ define("js/app.js", function (require, module, exports) {
     S.chatOpen = false;
     S.chatTab = 'emoji';
     S.chatT0 = 0;
+    S.propMenu = null;
     S.testMenu = false;
     S.testDeck = false;
     P.markDirty();
@@ -6098,6 +6196,7 @@ define("js/app.js", function (require, module, exports) {
       S.chatTab = 'emoji';
       S.chatT0 = 0;
     }
+    if (S.phase !== 'play') S.propMenu = null;
 
     var plays = S.game ? S.game.trickPlays.length : 0;
     if (plays > (S.prevPlays || 0)) {
@@ -6884,6 +6983,13 @@ define("js/app.js", function (require, module, exports) {
     if (h.act === 'chatTabPhrase') { S.chatTab = 'phrase'; P.markDirty(); return; }
     if (h.act === 'chatTabProp') { S.chatTab = 'prop'; P.markDirty(); return; }
     if (h.act === 'chatTarget') { S.chatTarget = h.rel; P.markDirty(); return; }
+    if (h.act === 'propMenuOpen') { openPropMenu(h.rel); return; }
+    if (h.act === 'propMenuClose') { S.propMenu = null; P.markDirty(); return; }
+    if (h.act === 'propMenuSend') {
+      var rel = S.propMenu ? S.propMenu.rel : S.chatTarget;
+      sendProp(h.prop, rel);
+      return;
+    }
     if (h.act === 'chatEmoji') { sendChat('emoji', h.text); return; }
     if (h.act === 'chatText') { sendChat('text', h.text); return; }
     if (h.act === 'chatProp') { sendProp(h.prop, S.chatTarget); return; }
@@ -7333,6 +7439,13 @@ define("js/app.js", function (require, module, exports) {
           { rel: 0, kind: 'prop', prop: 'flower', target: 2, text: '花', ts: t0c - 600 }
         ];
       }
+    }
+    // 预览用：&propMenu=1 直接展开某位对手头像上的快捷道具面板
+    if (typeof window !== 'undefined' && window.location &&
+        /propMenu=1/.test(window.location.search || '')) {
+      S.propMenu = { rel: 2 };
+      S.chatTarget = 2;
+      S.chatOpen = false;
     }
     // 预览用：&settle=1 停在结算页，核对分享/复盘按钮与连胜文案
     if (typeof window !== 'undefined' && window.location &&

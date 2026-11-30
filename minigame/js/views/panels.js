@@ -6,6 +6,7 @@ module.exports = function (B) {
   var C = B.C;
   var GUIDE_PAGES = B.GUIDE_PAGES;
   var SEAT_NAMES = B.SEAT_NAMES;
+  var SEAT_POS = B.SEAT_POS;
   var SUIT = B.SUIT;
   var box = B.box;
   var drawBack = B.drawBack;
@@ -701,7 +702,7 @@ module.exports = function (B) {
         txt(ctx, p.label, x + pW / 2, y + 49, 12, C.gold, 'center', 600);
         hits.push({ x: x, y: y, w: pW, h: 62, act: 'chatProp', prop: p.key });
       });
-      txt(ctx, '点一下直接发出 · 不设冷却', px + 14, gridY + 118, 11, C.dim, 'left');
+      txt(ctx, '点对手头像可直达 · 不设冷却', px + 14, gridY + 118, 11, C.dim, 'left');
     }
 
     // 打字入口固定在小面板底部
@@ -709,6 +710,60 @@ module.exports = function (B) {
     box(ctx, px + 14, typeY, pw - 28, typeH, 8, C.btn, C.panelLine);
     txt(ctx, '✎ 打字发言（≤16 字）', px + pw / 2, typeY + typeH / 2, 12, C.text, 'center', 600);
     hits.push({ x: px + 14, y: typeY, w: pw - 28, h: typeH, act: 'chatType' });
+  }
+
+  // 点对手头像弹出的快捷道具面板：贴近该座位，点空白关闭
+  function propMenu(ctx, S, L, hits) {
+    var m = S.propMenu;
+    if (!m) return;
+    var rect = L.seats[SEAT_POS[m.rel]];
+    if (!rect) return;
+    var w = 262, h = 116;
+    var pos = SEAT_POS[m.rel];
+    var x, y;
+    if (pos === 'north') {
+      // 横屏顶部空间够：放在北家右侧，避开中央出牌区；竖屏放在座位下方
+      x = L.landscape ? rect.x + rect.w + 12 : rect.x + rect.w / 2 - w / 2;
+      y = L.landscape ? rect.y : rect.y + rect.h + 34;
+    } else if (pos === 'east') {
+      x = rect.x - w - 12;
+      y = rect.y + rect.h + 12;
+    } else {
+      x = rect.x + rect.w + 12;
+      y = rect.y + rect.h + 12;
+    }
+    x = Math.max(12, Math.min(state.W - w - 12, x));
+    var minY = (pos === 'north' && L.landscape) ? 12 : L.table.top + 8;
+    y = Math.max(minY, Math.min(L.actions.y - h - 12, y));
+
+    // 空白处点一下只关面板，不误触下面的牌桌
+    hits.push({ x: 0, y: 0, w: state.W, h: L.H, act: 'propMenuClose' });
+
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.5)';
+    ctx.shadowBlur = 18;
+    box(ctx, x, y, w, h, 14, 'rgba(12,24,40,0.98)', C.gold);
+    ctx.restore();
+
+    txt(ctx, '给 ' + chatName(S, m.rel) + ' · 不设冷却', x + 14, y + 22, 13, C.gold, 'left', 600);
+    box(ctx, x + w - 34, y + 7, 26, 26, 8, 'rgba(216,179,106,0.12)', C.panelLine);
+    txt(ctx, '×', x + w - 21, y + 20, 17, C.dim, 'center');
+    hits.push({ x: x + w - 34, y: y + 7, w: 26, h: 26, act: 'propMenuClose' });
+
+    var props = [
+      { key: 'egg', icon: '🥚', label: '砸蛋' },
+      { key: 'tomato', icon: '🍅', label: '西红柿' },
+      { key: 'flower', icon: '💐', label: '送花' }
+    ];
+    var gap = 6, pW = (w - 28 - gap * 2) / 3, pH = 58, py = y + 36;
+    props.forEach(function (p, i) {
+      var bx = x + 14 + i * (pW + gap);
+      box(ctx, bx, py, pW, pH, 10, C.btn, C.panelLine);
+      txt(ctx, p.icon, bx + pW / 2, py + 18, 22, C.text, 'center');
+      txt(ctx, p.label, bx + pW / 2, py + 42, 11.5, C.gold, 'center', 600);
+      hits.push({ x: bx, y: py, w: pW, h: pH, act: 'propMenuSend', prop: p.key });
+    });
+    txt(ctx, '点一下直接发出 · 可连点', x + 14, y + 108, 10.5, C.dim, 'left');
   }
 
   // 牌桌上冒出的最近发言（8 秒内、最多 3 条），从手牌左侧向上堆
@@ -1017,5 +1072,5 @@ module.exports = function (B) {
     hits.push({ x: state.W / 2 + 10, y: by, w: bw, h: bh, act: 'askNo' });
   }
 
-  return { tribute, settle, menu, summary, testPanel, toast, lobbyPanel, roomPanel, chatName, chatPanel, chatBubbles, remainByRank, recordStrip, toolButton, toolsDrawer, statsPanel, replayPanel, cardLine, guidePanel, pausePanel, askPanel };
+  return { tribute, settle, menu, summary, testPanel, toast, lobbyPanel, roomPanel, chatName, chatPanel, propMenu, chatBubbles, remainByRank, recordStrip, toolButton, toolsDrawer, statsPanel, replayPanel, cardLine, guidePanel, pausePanel, askPanel };
 };

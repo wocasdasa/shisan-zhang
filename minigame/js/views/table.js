@@ -174,6 +174,29 @@ module.exports = function (B) {
     ctx.restore();
     txt(ctx, SEAT_NAMES[p].charAt(0), ax, ay + 1, compact ? 15 : 17, active ? C.gold : C.text, 'center', 700);
 
+    // 联机对局中：对手头像可点，弹出送花/砸蛋快捷面板；小礼盒是入口提示
+    var seatInfo = S.seats && S.seats[p];
+    var canProp = S.mode === 'online' && S.room && S.phase === 'play' && p !== 0 &&
+      seatInfo && !seatInfo.isYou && (seatInfo.online || seatInfo.ai);
+    if (canProp) {
+      var brx = ax + ar * 0.72, bry = ay - ar * 0.72, brr = 9;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(brx, bry, brr, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(10,20,34,0.95)';
+      ctx.fill();
+      ctx.strokeStyle = C.gold;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.restore();
+      txt(ctx, '🎁', brx, bry + 1, 10, C.gold, 'center', 600);
+      hits.push({
+        x: ax - ar - 4, y: ay - ar - 4,
+        w: (ar + 4) * 2, h: (ar + 4) * 2,
+        act: 'propMenuOpen', rel: p
+      });
+    }
+
     // 该家刚出牌：一圈金色脉冲
     if (S.fx && S.fx.seatPlay && S.fx.seatPlay.p === p) {
       var pe = fxProgress(S, 'seatPlay', 420);

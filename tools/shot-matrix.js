@@ -28,6 +28,7 @@ const MODES = [
   'demo=cfg',
   'demo=keypad',
   'demo=online',
+  'demo=online&propMenu=1',
   'demo=online&wait=1',
   'demo=online&chat=1',
   'demo=online&tools=1',

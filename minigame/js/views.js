@@ -25,6 +25,7 @@
   var lobbyPanel = P.lobbyPanel;
   var menu = P.menu;
   var pausePanel = P.pausePanel;
+  var propMenu = P.propMenu;
   var recordStrip = P.recordStrip;
   var replayPanel = P.replayPanel;
   var roomPanel = P.roomPanel;
@@ -89,6 +90,7 @@
     if (S.waitRoom) roomPanel(ctx, S, L, hits);
     if (S.waitRoom) fxOverlay(ctx, S, L, H);
     if (S.chatOpen && (S.phase === 'play' || S.phase === 'tribute' || S.phase === 'wait')) chatPanel(ctx, S, L, hits);
+    if (S.propMenu) propMenu(ctx, S, L, hits);
     if (S.toolsOpen) toolsDrawer(ctx, S, L, hits);
     if (S.pauseOpen) pausePanel(ctx, S, L, hits);
     if (S.statsOpen) statsPanel(ctx, S, L, hits);
