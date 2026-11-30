@@ -534,7 +534,35 @@ module.exports = function (B) {
       var y = py + 198 + i * 54;
       box(ctx, px + 40, y, pw - 80, 52, 10, 'rgba(10,20,34,0.6)',
         s.isYou ? C.gold : 'rgba(216,179,106,0.18)');
-      txt(ctx, (s.isYou ? '你 · ' : '') + s.name, px + 62, y + 31, 18, C.text, 'left');
+      // 座位头像：等待房也可以点对手头像，直接切到道具页并对准该座位
+      var avX = px + 58, avY = y + 26, avR = 15;
+      var occupied = s.online || s.ai;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(avX, avY, avR, 0, Math.PI * 2);
+      ctx.fillStyle = s.isYou ? 'rgba(216,179,106,0.34)' : occupied ? 'rgba(216,179,106,0.16)' : 'rgba(16,28,46,0.6)';
+      ctx.fill();
+      ctx.strokeStyle = s.isYou ? C.gold : occupied ? 'rgba(216,179,106,0.5)' : 'rgba(216,179,106,0.2)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.restore();
+      txt(ctx, s.isYou ? '你' : (s.name ? String(s.name).charAt(0) : '空'),
+        avX, avY + 1, 15, s.isYou ? C.gold : occupied ? C.text : C.dim, 'center', 700);
+      if (!s.isYou && occupied) {
+        var gx0 = avX + 10, gy0 = avY - 10, gr0 = 7;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(gx0, gy0, gr0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(10,20,34,0.95)';
+        ctx.fill();
+        ctx.strokeStyle = C.gold;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.restore();
+        txt(ctx, '🎁', gx0, gy0 + 1, 8, C.gold, 'center', 600);
+        hits.push({ x: avX - avR - 2, y: avY - avR - 2, w: avR * 2 + 4, h: avR * 2 + 4, act: 'propMenuOpen', rel: i });
+      }
+      txt(ctx, (s.isYou ? '你 · ' : '') + s.name, px + 80, y + 31, 18, C.text, 'left');
       var right = s.ai ? '机器人' : s.online ? (s.ready ? '已准备' : '未准备') : '空位';
       txt(ctx, right, px + pw - (S.isHost && !s.isYou && s.online && !s.ai ? 120 : 62), y + 31, 15,
         s.ready || s.ai ? C.gold : C.dim, 'right');

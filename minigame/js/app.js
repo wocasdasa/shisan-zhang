@@ -507,17 +507,26 @@
     P.markDirty();
   }
 
-  // 点头像直接开小面板：只在联机对局里，目标必须是真人或机器人座位
+  // 点头像直接开小面板：对局中弹快捷面板；等待房切到发言面板的道具页
   function canPropAt(rel) {
-    if (S.mode !== 'online' || !S.room || S.phase !== 'play') return false;
+    if (S.mode !== 'online' || !S.room) return false;
+    if (S.phase !== 'play' && S.phase !== 'wait') return false;
     var s = S.seats && S.seats[rel];
     return !!(rel >= 1 && rel <= 3 && s && !s.isYou && (s.online || s.ai));
   }
 
   function openPropMenu(rel) {
     if (!canPropAt(rel)) { toast('这个位置还没有玩家'); return; }
-    S.propMenu = { rel: rel };
     S.chatTarget = rel;
+    if (S.phase === 'wait') {
+      S.propMenu = null;
+      S.chatOpen = true;
+      S.chatTab = 'prop';
+      S.chatT0 = Date.now();
+      P.markDirty();
+      return;
+    }
+    S.propMenu = { rel: rel };
     S.chatOpen = false;
     P.markDirty();
   }
