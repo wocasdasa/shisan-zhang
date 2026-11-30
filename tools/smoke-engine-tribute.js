@@ -1,6 +1,6 @@
-// 无头冒烟：在 Node 里打平 preview.html 的运行环境，驱动 demo=tributeSeq（2v2 第2局进贡全流程）
+// 无头冒烟：在 Node 里打平浏览器运行环境，驱动 demo=tributeSeq（2v2 第2局进贡全流程）
 // 验证：无 JS 异常；进贡走完进入 play；桌面+手牌守恒 52 张；freeLosers 2v2 路径行为不变
-// 用法：node tools/smoke-solo-tribute.js（结果写 tools/smoke-result.txt，exit 0=PASS）
+// 用法：node tools/smoke-engine-tribute.js（exit 0=PASS）
 const fs = require('fs');
 const path = require('path');
 
@@ -9,7 +9,8 @@ const FILES = [
   'js/engine/cards.js', 'js/engine/rules.js', 'js/engine/camp.js', 'js/engine/info.js',
   'js/engine/hand.js', 'js/engine/moves.js', 'js/engine/table.js',
   'js/engine/ai.js', 'js/engine/ai2.js', 'js/engine/settle.js', 'js/engine/tribute.js',
-  'js/engine/index.js', 'js/audio.js', 'js/net.js', 'js/platform.js', 'js/views/base.js', 'js/views/table.js', 'js/views/panels.js', 'js/views.js', 'js/app.js'
+  'js/engine/index.js', 'js/audio.js', 'js/net.js', 'js/platform.js', 'js/views/base.js',
+  'js/views/table.js', 'js/views/panels.js', 'js/views.js', 'js/app-state.js', 'js/app.js'
 ];
 
 // ---- 浏览器环境打平 ----

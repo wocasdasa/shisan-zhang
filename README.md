@@ -7,7 +7,7 @@
 - 模式：联机统一入口——**快速开局**为 1 真人 + 3 机器人；**创建/加入房间**最多 4 真人，空位仍补机器人。不再提供独立单机模式
 - 好友房：4 位房号 + 分享卡片（带 `room=房号`，点开自动进房）；等待房可复制房号、邀请好友、房主踢人
 - 房内互动：砸蛋 / 西红柿 / 送花，目标是相对座位 1..3；等待房/牌桌直接点对手头像就能选目标，只做聊天事件和飞行动画，不做库存、商城、冷却
-- 规则细节见 [`docs/规则书-十三张独食.md`](docs/规则书-十三张独食.md)，实现口径见 [`docs/设计文档-十三张独食-v1.md`](docs/设计文档-十三张独食-v1.md)
+- 规则细节见 [`docs/规则书-十三张独食.md`](docs/规则书-十三张独食.md)，实现口径见 [`docs/设计文档-十三张独食.md`](docs/设计文档-十三张独食.md)，回归命令与最近结果见 [`docs/测试与验收.md`](docs/测试与验收.md)
 
 > 纯积分休闲牌类小游戏，不涉及现金、实物奖励、充值或兑换。
 
@@ -21,8 +21,8 @@
                  └─────────┬──────────┘
         ┌──────────────────┼───────────────────┬──────────────────┐
         │                  │                   │                  │
-  minigame/js/engine   cloudfunctions/gx13  server/index.js     test/、tools/smoke-*
-  （小游戏内副本）      （云开发权威端，默认） （自建 WS 权威端，备用） （自战/回归脚本）
+  minigame/js/engine   minigame/cloudfunctions/gx13/engine   server/index.js  test/、tools/smoke-*
+  （小游戏内副本）      （云函数副本，已部署）                    （本地预览/备用调试） （自战/回归脚本）
         │                  │
   minigame/js/{app,views,audio,net,platform}.js
         ├── 微信小游戏（wx.* 适配，默认 wx.cloud.callFunction）
@@ -37,8 +37,7 @@
 | 规则引擎 | `engine/` 12 个模块 | 牌值/花色、牌型识别、合法出牌、身份与阵营、AI、结算、进贡；纯函数，无 I/O |
 | 客户端（小游戏 + 浏览器） | `minigame/js/` | 状态机、点击热区、动效、音效与语音、联机传输（微信云开发 / 浏览器 WebSocket）、平台适配 |
 | 微信云函数（默认联机） | `minigame/cloudfunctions/gx13/` | 房间、发牌、回合校验、进贡、计分、AI 推进、超时、发言/道具、改名、踢人、解散、rejoin；线上真机走这里 |
-| 自建 WebSocket（备用） | `server/` | 无依赖 ws 服务，同一套权威逻辑；仅在本地调试或显式关闭云开发时使用 |
-| 早期产物 | `ui/`、`dist/` | 网页原型稿与打包 zip，仅存档，不参与小游戏运行 |
+| 自建 WebSocket（仅调试） | `server/` | 无依赖 ws 服务，同一套权威逻辑；只用于浏览器预览/本地联调，不是线上依赖 |
 
 ---
 
@@ -54,7 +53,7 @@ guangxi_13/
 │   ├── hand.js             手牌排序 / 选中维护
 │   ├── moves.js            候选牌型枚举、最小合法牌
 │   ├── table.js            一局流程：发牌、出牌、过牌、结算
-│   ├── ai.js / ai2.js      新手/普通/高手 三档 AI
+│   ├── ai.js / ai2.js      启发式 AI（自战测试；联机机器人固定一档）
 │   ├── settle.js           名次 → 分数
 │   ├── tribute.js          进贡：配额、抽牌、还贡
 │   └── index.js            统一导出 GX.*
@@ -67,6 +66,7 @@ guangxi_13/
 │   ├── README.md           小游戏侧操作说明
 │   └── js/
 │       ├── app.js          状态机、触屏、计时、进贡交互、联机视图映射、昵称/发言
+│       ├── app-state.js    全局状态初值与常量
 │       ├── views.js        绘制编排：draw() 产出 hits，按 phase 叠各层
 │       ├── views/base.js   常量和 state（W/lastH/SKIN）+ 绘制原语 + 全部特效
 │       ├── views/table.js  页头、座位、中央出牌区、手牌、操作条
@@ -76,16 +76,14 @@ guangxi_13/
 │       ├── net.js          传输层：微信默认 wx.cloud.callFunction，浏览器 WebSocket；心跳/轮询/重连
 │       ├── platform.js     平台适配（设计宽 750、脏标记重绘、文字输入）
 │       └── engine/         规则引擎副本（由 tools/sync-engine.js 同步）
-├── minigame/cloudfunctions/gx13/  微信云函数（默认联机权威端）
+├── minigame/cloudfunctions/gx13/  微信云函数（唯一正式联机权威端）
 ├── server/
-│   ├── index.js            自建 WebSocket 权威端（默认 ws://0.0.0.0:8787，配证书即 wss://）
-│   └── ws.js               极简 WebSocket 实现（无第三方依赖，可选 TLS）
-├── deploy/                 上线手册：云开发步骤、systemd 单元、nginx 样例、环境变量
+│   ├── index.js            本地预览/备用 WebSocket 服务（默认 ws://0.0.0.0:8787）
+│   └── ws.js               极简 WebSocket 实现（无第三方依赖）
+├── deploy/                 云开发部署手册（cloud-dev.md）
 ├── tools/                  开发脚本（见第 4 节）
 ├── test/                   自战与一致性校验
-├── docs/                   规则书、设计文档、验证报告
-├── ui/                     早期网页原型（存档）
-└── dist/                   打包 zip 输出目录
+└── docs/                   规则书、当前设计文档、测试与验收
 ```
 
 ---
@@ -143,29 +141,15 @@ node -e "const h=require('http'),f=require('fs'),p=require('path');h.createServe
 - 退出：最后一人离开/房主解散删除房间；`rejoin` 按 openid 找回座位
 - **完整部署、数据库权限、真机验收、故障排查见 [`deploy/cloud-dev.md`](deploy/cloud-dev.md)**
 
-### 3.4 自建 WebSocket（备用/本地预览）
+### 3.4 自建 WebSocket（仅本地预览/调试）
 
 ```powershell
 node server/index.js            # 默认 8787，PORT/HOST 环境变量可改
 ```
 
-- 浏览器 `preview.html` 仍走 `ws://<当前host>:8787`，可 `?server=ws://192.168.1.5:8787` 覆盖
-- 微信端默认不走这里；本地要回 WebSocket 执行 `wx.setStorageSync('gx13_cloud','0')`，并重启小游戏
-- 真机若坚持走自建：必须备案域名 + 受信任证书 + 微信后台 socket 合法域名（443），见 [`deploy/README.md`](deploy/README.md)
-- 快速验证：`node tools/smoke-quick.js`、`node tools/wss-smoke.js ws://127.0.0.1:8787`
-
-**直接跑 wss**（不装 nginx，适合内网/联调）：
-
-```powershell
-# PEM：TLS_KEY / TLS_CERT；PFX：TLS_PFX / TLS_PASS
-$env:TLS_KEY='privkey.pem'; $env:TLS_CERT='fullchain.pem'; $env:PORT='443'
-node server/index.js
-node tools/wss-smoke.js wss://127.0.0.1 --insecure   # 自签证书才需要 --insecure
-```
-
-- 健康检查：`GET /health` → `{"ok":true,"uptime":…,"secure":…,"rooms":…,"conns":…,"players":…}`
-- 防护上限：`MAX_CONNS`/`MAX_ROOMS`/`RATE_MSGS`/`IDLE_CLOSE_MS`/`ROOM_IDLE_MS`，默认 400/200/60 条每 10 秒/90 秒/10 分钟
-- **真机上线（备案域名 + 证书 + 微信后台 socket 域名 + 443）步骤见 [`deploy/README.md`](deploy/README.md)**
+- 浏览器 `preview.html` 走 `ws://<当前host>:8787`，可 `?server=ws://192.168.1.5:8787` 覆盖
+- 微信端默认不走这里；只用于本地预览和回归，不是线上方案，不需要备案域名/证书/wss
+- 快速验证：`node tools/wss-smoke.js ws://127.0.0.1:8787`
 
 ---
 
@@ -173,27 +157,28 @@ node tools/wss-smoke.js wss://127.0.0.1 --insecure   # 自签证书才需要 --i
 
 | 命令 | 作用 |
 |---|---|
-| `node tools/sync-engine.js` | **改完 `engine/` 必跑**：同步到 `minigame/js/engine/` |
+| `node tools/sync-engine.js` | **改完 `engine/` 必跑**：同步到小游戏与云函数两份副本，并清理副本多余模块 |
 | `node tools/build-mini-preview.js` | **改完 `minigame/js/` 必跑**：重建 `minigame/preview.html` |
-| `node tools/shot-matrix.js .tools/vis-a` | **改完 `views/` 必跑**：采集 24 个 demo 模式的画布像素哈希 + 热区，冻结时间/随机数保证可复现 |
+| `node tools/shot-matrix.js .tools/vis-a` | **改完 `views/` 必跑**：采集全部 demo 模式的画布像素哈希 + 热区，冻结时间/随机数保证可复现 |
 | `node tools/shot-matrix.js --compare .tools/vis-a .tools/vis-b` | 两套截图矩阵逐模式比对（`WIN=1334,750` 跑横屏，游戏真实朝向） |
 | `node tools/wss-smoke.js ws://127.0.0.1:8787` | 联机冒烟：握手 → 建房 → 发言往返；`wss://` 与 `--insecure` 支持自签 |
 | `node tools/cloud-selftest.js` | **云函数本地回归**：建房、发牌、完整一局、结算、第二局进贡 |
-| `node tools/cloud-feature-test.js` | 云函数 21 项协议回归：quick/chat/rename/dissolve/rejoin/离开托管/删房/锁初始化 |
+| `node tools/cloud-feature-test.js` | 云函数 27 项协议回归：quick/chat/rename/dissolve/rejoin/kick/离开托管/删房/锁初始化 |
 | `node tools/smoke-cloud-tribute.js` | 云函数进贡三场景回归 |
 | `node tools/test-lock.js` | 云函数 20 并发锁测试 |
 | `node tools/test-tribute-quick.js` | 云函数进贡快速流程（手牌恒 13 张） |
 | `node test/selftest.js` | 引擎自检（牌型、比较、计分） |
 | `node test/selfplay.js` | 全 AI 自战若干局，检查规则不崩 |
+| `node test/online-tribute-map.js` | 联机进贡映射无头回归（抽牌额度/已满置灰/热区抑制） |
 | `node tools/smoke-quick.js` | 快速人机协议：一条 `quick` 完成建房 + 3 机器人 + 发牌（需先起服务端） |
-| `node tools/smoke-solo-tribute.js` | 本地引擎进贡回归（仅无头测试用，产品已无单机入口） |
+| `node tools/smoke-engine-tribute.js` | 本地引擎进贡回归（仅无头测试用，产品无单机入口） |
 | `node tools/smoke-lone-tribute.js` | 独食局进贡冒烟 |
 | `node tools/smoke-server-tribute.js` | 联机进贡冒烟（需先起服务端） |
 | `node tools/pack-dist.js` | 打 `dist/十三张独食-小游戏工程.zip`（给非开发者交付用） |
 | `node tools/voice-export.js` | 重新生成 `minigame/audio/voice/*.wav`（需豆包 TTS 接口，见第 7 节） |
 | `node tools/cdp-shot.js` / `cdp-hit.js` | 用 Chrome DevTools Protocol 截图 / 命中测试（覆盖预览页的假命中问题） |
 
-迭代过程中留下的一次性 `patch-*.js` / `cdp-*.js` 取证脚本已在 1.0.6 前的清理中删除（需要回溯可从 git 历史取）；`tools/` 里只保留上面这张表里在用的脚本。
+迭代过程中留下的一次性 `patch-*.js` / `cdp-*.js` 取证脚本在 1.0.6/1.0.7 清理中删除（需要回溯可从 git 历史取）；`tools/` 只保留上表在用的脚本。
 
 ---
 
@@ -204,7 +189,7 @@ node tools/wss-smoke.js wss://127.0.0.1 --insecure   # 自签证书才需要 --i
 | 点序 | `3 > 2 > A > K > Q > J > 10 … > 5 > 4`（3 最大、4 最小） |
 | 花色 | `♠ > ♥ > ♣ > ♦`；对子/三条比「其中最大的那张」 |
 | 出牌方向 | 逆时针：你（南）→ 东 → 北 → 西 |
-| 首出 | 持 ♦4 者；第一手必须含 ♦4 |
+| 首出 | 首局持 ♦4 者先出，且第一手必须含 ♦4；进贡局由被抽最大牌的原主人先出，不强制 ♦4 |
 | 身份 | 打出一张 ♠3 或 ♠A 就在该家标一个徽标；两张都被同一人打出才亮「独食」 |
 | 名次计分 | 2v2：一二名 ±2、一三名 ±1、一四名 0；独食：+6 / +3 / −3 / −6 |
 | 进贡 | 第 2 局起按上局名次发档（1&2 → 4/2 张、1&3 → 2/1 张、1&4 → 不抽）；抽到 ♠3/♠A 亮出→归还→重抽；还贡等量自选不公示；双方恒 13 张；被抽最大牌的原主人先出 |
@@ -212,7 +197,7 @@ node tools/wss-smoke.js wss://127.0.0.1 --insecure   # 自签证书才需要 --i
 
 ---
 
-## 6. 联机协议（WebSocket JSON）
+## 6. 联机动作（云函数 / 本地 WebSocket 共用 JSON）
 
 **客户端 → 服务端**
 
@@ -237,14 +222,14 @@ node tools/wss-smoke.js wss://127.0.0.1 --insecure   # 自签证书才需要 --i
 
 **服务端 → 客户端**：`hello`（握手）、`joined`（房间号 + 座位 + `key`；重连回来时带 `rejoin: true`）、`state`（整桌快照）、`err`（提示文案）、`roomClosed`（房主解散；房主回主界面，其他玩家回大厅）。
 
-**掉线宽限**：WebSocket 断开时座位保留 90 秒（`droppedAt`），期间轮到他由 20 秒超时逻辑代打；90 秒内没带 `key` 回来则由机器人接管。服务端每 5 秒扫一次过期座位。
+**断线**：微信云开发用 `rejoin` 按 openid 找回原座位；本地 WebSocket 才用 `key`，断开后座位保留 90 秒，期间轮到该座位由超时逻辑代打。
 
 `state` 关键字段：`room, phase, round, rounds, seats[], hand[], trickPlays[], turn, combo, deadline, host, canStart, lastEvent, chat[]`。
 **所有座位索引都是「相对座位」**：`rel(seat) = (seat - 你的座位 + 4) % 4`，你的位置恒为 0，逆时针依次 1/2/3。
 
 ### 6.1 辅助与留存功能（1.0.2）
 
-页头第二排三个 chip + 结算页按钮，除断线重连外全部**本地实现、不依赖服务端**：
+页头 chip + 结算页按钮，除断线重连外全部**本地实现、不依赖服务端**：
 
 | 功能 | 入口 | 口径 |
 |---|---|---|
@@ -315,11 +300,11 @@ node tools/pack-dist.js
 ## 10. 已知限制 / 待办
 
 - **正式联机已走微信云开发**：环境 `cloud1-d7g8xcknn7afb1637`，云函数 `gx13` 已部署；客户端默认云开发，不需要服务器/备案/wss。云函数 3 秒超时还没在控制台调高（建议 10 秒），见 [`deploy/cloud-dev.md`](deploy/cloud-dev.md)
-- 自建 WebSocket 仍保留为备用/本地预览：仓库里有部署手册，但线上不再依赖它；真机如果强行回退，必须备案 `wss://` 域名
+- 自建 WebSocket 仅保留为浏览器预览/本地联调，线上不再依赖；对应的生产 wss 部署文档已清理
 - 云开发 `gx13_rooms` 权限必须是私有；客户端不能直接读集合，否则会泄漏手牌
 - **真实微信云端到端对局仍待手机验收**：本机已完成本地协议回归、云函数本地回归和真实部署，但还没用两台手机跑完建房→发牌→出牌→结算
-- AI 三档难度只影响候选筛选激进程度，不是搜索型 AI
+- AI 是启发式候选筛选，不做搜索；快速人机与好友房补位都用同一档
 - 断线重连：云开发用 `rejoin` 按 openid 找回座位；自建 WebSocket 用 `key`，两套不要混用
 - 战绩 / 排行 / 复盘都只存在本机（`gx13_stats`、`gx13_skin` 等），换设备不迁移；暂不上云、无全服榜
 - 待做：观战、分享图卡（现在是分享文案 + 标题，没有生成战绩海报）
-- 待做：`app.js`（80KB）仍是单文件状态机，本轮只拆了 `views.js`；下一轮可按 `state / actions / online` 再拆
+- `app.js` 仍是主状态机单文件（约 97KB）；本轮已抽出 `app-state.js`、移除单机调试 UI，后续可按 `actions / online / tribute` 继续拆

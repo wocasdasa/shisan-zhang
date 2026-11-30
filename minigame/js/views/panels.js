@@ -262,7 +262,7 @@ module.exports = function (B) {
         ry + (land ? 58 : 56) + i * lh, land ? 23 : 14, C.text, 'left');
     });
 
-    // 单机入口已取消：开始游戏直接进联机大厅，好友房和快速人机都在服务端房间里进行。
+    // 本地入口已取消：开始游戏直接进联机大厅，好友房和快速人机都在服务端房间里进行。
     var by = ry + rh + gapBefore;
     var bw = land ? Math.min(cw * 0.62, 700) : Math.min(cw, 460);
     var bx = (state.W - bw) / 2;
@@ -298,33 +298,7 @@ module.exports = function (B) {
     hits.push({ x: state.W / 2 - bw / 2, y: py + ph - 22, w: bw, h: 42, act: 'toMenu' });
   }
 
-  // ---------- 测试模式小面板（页头「测试」入口） ----------
-  function testPanel(ctx, S, L, hits) {
-    overlay(ctx, L.H, state.W, L.H);
-    var pw = 520, ph = 296;
-    var px = (state.W - pw) / 2, py = (L.H - ph) / 2;
-    if (py < 8) py = 8;
-    if (px < 8) px = (state.W - pw) / 2;
-    box(ctx, px, py, pw, ph, 16, C.panel, C.panelLine);
-    txt(ctx, '测试模式', state.W / 2, py + 34, 20, C.gold, 'center', 600);
-    txt(ctx, '主视角固定 4×3 / 4×A / 4×2 + ♦4', state.W / 2, py + 60, 14, C.dim, 'center');
-
-    var bw = pw - 56, bh = 52;
-    var bx = state.W / 2 - bw / 2, by = py + 84;
-    box(ctx, bx, by, bw, bh, 10, C.gold, null);
-    txt(ctx, '特殊牌开局（4×3 / 4×A / 4×2 + ♦4）', state.W / 2, by + bh / 2, 17, '#101f33', 'center', 600);
-    hits.push({ x: bx, y: by, w: bw, h: bh, act: 'testHand' });
-
-    by += bh + 12;
-    box(ctx, bx, by, bw, bh, 10, C.btn, C.panelLine);
-    txt(ctx, '进贡流程演示', state.W / 2, by + bh / 2, 17, C.text, 'center');
-    hits.push({ x: bx, y: by, w: bw, h: bh, act: 'testTribute' });
-
-    by += bh + 12;
-    box(ctx, bx, by, bw, 44, 10, C.btn, C.panelLine);
-    txt(ctx, '关闭', state.W / 2, by + 22, 16, C.text, 'center');
-    hits.push({ x: bx, y: by, w: bw, h: 44, act: 'testMenu' });
-  }
+  // ---------- 测试模式小面板已移除：正式产品只有联机入口 ----------
 
   function toast(ctx, S, L) {
     var w = 420, h = 54;
@@ -453,19 +427,13 @@ module.exports = function (B) {
       else txt(ctx, '局数与规则由房主设定 · 纯积分娱乐，无充值无兑换', state.W / 2, py + 258, 12, C.dim, 'center');
 
       var cy2 = py + ph - 58;
-      box(ctx, px + 40, cy2, 200, 42, 10, C.gold, null);
-      txt(ctx, '创建', px + 140, cy2 + 21, 17, '#101f33', 'center', 600);
-      hits.push({ x: px + 40, y: cy2, w: 200, h: 42, act: 'netCfgConfirm' });
-      box(ctx, px + 258, cy2, 140, 42, 10, C.btn, C.panelLine);
-      txt(ctx, '返回', px + 328, cy2 + 21, 16, C.text, 'center');
-      hits.push({ x: px + 258, y: cy2, w: 140, h: 42, act: 'netCancel' });
-
-      // 测试开关：开局直接进贡，方便检验抽牌流程
-      var tOn = !!RC.testTribute;
-      box(ctx, px + 410, cy2, 206, 42, 10, tOn ? C.gold : C.btn, tOn ? null : C.panelLine);
-      txt(ctx, (tOn ? '● ' : '○ ') + '开局即进贡', px + 513, cy2 + 21, 12.5,
-        tOn ? '#101f33' : C.text, 'center', tOn ? 600 : 400);
-      hits.push({ x: px + 410, y: cy2, w: 206, h: 42, act: 'cfgSet', key: 'testTribute', v: !tOn });
+      var bx = px + (pw - 476) / 2;
+      box(ctx, bx, cy2, 300, 42, 10, C.gold, null);
+      txt(ctx, '创建', bx + 150, cy2 + 21, 17, '#101f33', 'center', 600);
+      hits.push({ x: bx, y: cy2, w: 300, h: 42, act: 'netCfgConfirm' });
+      box(ctx, bx + 316, cy2, 160, 42, 10, C.btn, C.panelLine);
+      txt(ctx, '返回', bx + 396, cy2 + 21, 16, C.text, 'center');
+      hits.push({ x: bx + 316, y: cy2, w: 160, h: 42, act: 'netCancel' });
       return;
     }
 
@@ -1033,7 +1001,7 @@ module.exports = function (B) {
     box(ctx, px, py, pw, ph, 16, C.panel, C.panelLine);
     txt(ctx, '对局菜单', state.W / 2, py + 46, 22, C.gold, 'center', 600);
     var st = S.stats || {};
-    txt(ctx, (S.mode === 'online' ? '联机 · 房间 ' + (S.room || '-') : '试玩 · 三家 AI') +
+    txt(ctx, (S.mode === 'online' ? '联机 · 房间 ' + (S.room || '-') : '本地预览') +
       ' · 第 ' + Math.max(1, S.round) + '/' + S.rounds + ' 局 · 战绩 ' + (st.wins || 0) + ' 胜',
       state.W / 2, py + 72, 13, C.dim, 'center');
 
@@ -1100,5 +1068,5 @@ module.exports = function (B) {
     hits.push({ x: state.W / 2 + 10, y: by, w: bw, h: bh, act: 'askNo' });
   }
 
-  return { tribute, settle, menu, summary, testPanel, toast, lobbyPanel, roomPanel, chatName, chatPanel, propMenu, chatBubbles, remainByRank, recordStrip, toolButton, toolsDrawer, statsPanel, replayPanel, cardLine, guidePanel, pausePanel, askPanel };
+  return { tribute, settle, menu, summary, toast, lobbyPanel, roomPanel, chatName, chatPanel, propMenu, chatBubbles, remainByRank, recordStrip, toolButton, toolsDrawer, statsPanel, replayPanel, cardLine, guidePanel, pausePanel, askPanel };
 };

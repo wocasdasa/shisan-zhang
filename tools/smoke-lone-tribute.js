@@ -1,5 +1,5 @@
-// 无头冒烟（独食进贡）：monkey-patch Tribute.plan 返回独食计划，驱动 app.js 单机分步流程
-// 用法：node tools/smoke-lone-tribute.js（结果写 tools/smoke-lone-result.txt，exit 0=PASS）
+// 无头冒烟（独食进贡）：monkey-patch Tribute.plan 返回独食计划，驱动 app 本地分步流程
+// 用法：node tools/smoke-lone-tribute.js（exit 0=PASS）
 //   SCENARIO=drawn  独食被抽方向：winners=[1,2,3] losers=[0] pairQuota=4，验证逐家交错 + 每胜方恰好4 + drawnFrom[0]=12
 //   SCENARIO=lone   独食抽牌方向：winners=[1] losers=[0,2,3] pairQuota=4，验证每败方恰好被抽4（freeLosers 配额）
 const fs = require('fs');
@@ -11,7 +11,8 @@ const FILES = [
   'js/engine/cards.js', 'js/engine/rules.js', 'js/engine/camp.js', 'js/engine/info.js',
   'js/engine/hand.js', 'js/engine/moves.js', 'js/engine/table.js',
   'js/engine/ai.js', 'js/engine/ai2.js', 'js/engine/settle.js', 'js/engine/tribute.js',
-  'js/engine/index.js', 'js/audio.js', 'js/net.js', 'js/platform.js', 'js/views/base.js', 'js/views/table.js', 'js/views/panels.js', 'js/views.js', 'js/app.js'
+  'js/engine/index.js', 'js/audio.js', 'js/net.js', 'js/platform.js', 'js/views/base.js',
+  'js/views/table.js', 'js/views/panels.js', 'js/views.js', 'js/app-state.js', 'js/app.js'
 ];
 
 const errors = [];

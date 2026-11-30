@@ -34,7 +34,6 @@
   var state = B.state;
   var statsPanel = P.statsPanel;
   var summary = P.summary;
-  var testPanel = P.testPanel;
   var toast = P.toast;
   var toolsDrawer = P.toolsDrawer;
   var tribute = P.tribute;
@@ -95,7 +94,6 @@
     if (S.pauseOpen) pausePanel(ctx, S, L, hits);
     if (S.statsOpen) statsPanel(ctx, S, L, hits);
     if (S.replayOpen) replayPanel(ctx, S, L, hits);
-    if (S.testMenu) testPanel(ctx, S, L, hits);
     if (S.guideOpen) guidePanel(ctx, S, L, hits);
     if (S.ask) askPanel(ctx, S, L, hits);
     if (S.toast) toast(ctx, S, L);

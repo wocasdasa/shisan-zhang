@@ -1339,7 +1339,7 @@ define("js/engine/tribute.js", function (require, module, exports) {
     return out;
   }
 
-  // 单机配额辅助：pairQuota 为空（2v2）时 losers 原样返回；
+  // 配额辅助：pairQuota 为空（2v2）时 losers 原样返回；
   // 否则只保留尚未被抽满 pairQuota 张的败方（drawnFrom 只计成功抽走的牌，身份牌亮还不计）
   function freeLosers(planLike, drawnFrom) {
     if (!planLike || planLike.pairQuota == null) return (planLike && planLike.losers) || [];
@@ -3351,34 +3351,13 @@ module.exports = function (B) {
     txt(ctx, '十三张·独食', 24, 44, 26, C.gold, 'left', 600);
     var online = S.mode === 'online';
     // 副标题收在标题正下方，左侧整块留给标题，右上角留给功能 chip
-    txt(ctx, online ? ('联机' + (S.room ? ' · 房间 ' + S.room : ' · 未连接')) : '试玩 · 三家 AI',
+    txt(ctx, online ? ('联机' + (S.room ? ' · 房间 ' + S.room : ' · 未连接')) : '本地预览 · 不参与正式联机',
       26, 66, 14, online ? C.gold : C.dim, 'left', 400);
     // 房间状态只做展示；离开牌桌统一走「主界面」二次确认，避免误触掉线
 
     var y = 26, h = 44, gap = 8, rad = 22, fs = 15;
     var x = state.W - 24;
-    // 场次/对手/进贡/重开都是本地单机遗留；联机房间里的规则由房主在创建时设定，牌桌上不再出现
-    if (!online) {
-      x -= 78;
-      box(ctx, x, y, 78, h, rad, C.btn, C.panelLine);
-      txt(ctx, '重开', x + 39, y + h / 2, fs, C.text);
-      hits.push({ x: x, y: y, w: 78, h: h, act: 'newMatch' });
-
-      x -= gap + 86;
-      box(ctx, x, y, 86, h, rad, C.btn, C.panelLine);
-      txt(ctx, ['新手', '普通', '高手'][S.level] || '普通', x + 43, y + h / 2, fs, C.text);
-      hits.push({ x: x, y: y, w: 86, h: h, act: 'level' });
-
-      x -= gap + 86;
-      box(ctx, x, y, 86, h, rad, C.btn, C.panelLine);
-      txt(ctx, S.cfg.tributeTier === 'heavy' ? '重贡' : '轻贡', x + 43, y + h / 2, fs, C.text);
-      hits.push({ x: x, y: y, w: 86, h: h, act: 'tier' });
-
-      x -= gap + 78;
-      box(ctx, x, y, 78, h, rad, C.btn, C.panelLine);
-      txt(ctx, S.rounds + '局', x + 39, y + h / 2, fs, C.text);
-      hits.push({ x: x, y: y, w: 78, h: h, act: 'round' });
-    }
+    // 牌桌上不再提供本地场次/对手/进贡/重开/测试入口；联机规则由房主创建房间时设置
 
     // 音效开关
     x -= gap + 78;
@@ -3387,14 +3366,6 @@ module.exports = function (B) {
       on ? C.panelLine : 'rgba(216,179,106,0.12)');
     txt(ctx, on ? '音效' : '静音', x + 39, y + h / 2, fs, on ? C.text : C.dim);
     hits.push({ x: x, y: y, w: 78, h: h, act: 'audio' });
-
-    // 测试入口只在试玩/预览里出现；正式联机牌桌不暴露调试面板
-    if (!online) {
-      x -= gap + 78;
-      box(ctx, x, y, 78, h, rad, 'rgba(216,179,106,0.16)', C.goldDim);
-      txt(ctx, '测试', x + 39, y + h / 2, fs, C.gold);
-      hits.push({ x: x, y: y, w: 78, h: h, act: 'testMenu' });
-    }
 
     // 第二排：辅助工具（托管 / 记牌 / 更多），右对齐，避开左侧标题与副标题
     var y2 = 72, h2 = 36, fs2 = 14, rad2 = 18, gap2 = 8;
@@ -3471,7 +3442,7 @@ module.exports = function (B) {
     if (ds && p === 0) count = Math.min(count, ds.arrived[0]);
 
     var rc = g ? (g.players[p].revealedCards || []) : [];
-    // 联机视图里的身份牌是 {r:n} 对象，单机是数字：统一取 rank 值
+    // 联机视图里的身份牌是 {r:n} 对象，本地预览是数字：统一取 rank 值
     var rcRank = function (x) { return (x && typeof x === 'object') ? x.r : x; };
     var lone = rc.some(function (x) { return rcRank(x) === 3; }) &&
       rc.some(function (x) { return rcRank(x) === 14; });
@@ -3580,7 +3551,7 @@ module.exports = function (B) {
     if (lone) {
       txt(ctx, '独食', rect.x + rect.w - 8, rect.y + 12, 11, '#e8b0ae', 'right', 700);
     }
-    // 队友提示：联机由服务端按房规下发 team；单机在这里按「关闭/出牌后/常显」自己算
+    // 队友提示：联机由服务端按房规下发 team；本地预览在这里按「关闭/出牌后/常显」自己算
     var showMate = false;
     if (S.mode === 'online') {
       showMate = !!(S.seats && S.seats[p] && S.seats[p].team === 0 && p !== 0);
@@ -3611,11 +3582,31 @@ module.exports = function (B) {
     });
   }
 
+  // 道具命中后目标座位轻抖；只影响绘制，不改热区语义
+  function propSeatShake(S, p) {
+    var list = S.propFxs || [];
+    var now = Date.now();
+    var off = 0;
+    for (var i = 0; i < list.length; i++) {
+      var fx = list[i];
+      if (fx.target !== p) continue;
+      var dt = now - fx.t0;
+      var q = (dt - 620) / 560;
+      if (q < 0 || q >= 1) continue;
+      off += Math.sin(q * Math.PI * 5) * 4 * (1 - q);
+    }
+    return Math.max(-5, Math.min(5, off));
+  }
+
   function seats(ctx, S, L, hits) {
     for (var p = 0; p < 4; p++) {
       if (p === 0 && S.phase === 'tribute') continue; // 进贡面板会盖住南家座位
       var rect = L.seats[SEAT_POS[p]];
+      var shk = propSeatShake(S, p);
+      ctx.save();
+      if (shk) ctx.translate(shk, 0);
       seatPlate(ctx, S, p, rect, hits);
+      ctx.restore();
       // 联机只有当前轮到的那位胜方能抽（2v2 两名真人胜方时，不轮到的别亮金框；
       // 服务端 drawingSeat!==seat 会静默丢弃，亮框只会让人以为点了没反应）
       var TR0 = S.tribute;
@@ -4212,7 +4203,7 @@ module.exports = function (B) {
         ry + (land ? 58 : 56) + i * lh, land ? 23 : 14, C.text, 'left');
     });
 
-    // 单机入口已取消：开始游戏直接进联机大厅，好友房和快速人机都在服务端房间里进行。
+    // 本地入口已取消：开始游戏直接进联机大厅，好友房和快速人机都在服务端房间里进行。
     var by = ry + rh + gapBefore;
     var bw = land ? Math.min(cw * 0.62, 700) : Math.min(cw, 460);
     var bx = (state.W - bw) / 2;
@@ -4248,33 +4239,7 @@ module.exports = function (B) {
     hits.push({ x: state.W / 2 - bw / 2, y: py + ph - 22, w: bw, h: 42, act: 'toMenu' });
   }
 
-  // ---------- 测试模式小面板（页头「测试」入口） ----------
-  function testPanel(ctx, S, L, hits) {
-    overlay(ctx, L.H, state.W, L.H);
-    var pw = 520, ph = 296;
-    var px = (state.W - pw) / 2, py = (L.H - ph) / 2;
-    if (py < 8) py = 8;
-    if (px < 8) px = (state.W - pw) / 2;
-    box(ctx, px, py, pw, ph, 16, C.panel, C.panelLine);
-    txt(ctx, '测试模式', state.W / 2, py + 34, 20, C.gold, 'center', 600);
-    txt(ctx, '主视角固定 4×3 / 4×A / 4×2 + ♦4', state.W / 2, py + 60, 14, C.dim, 'center');
-
-    var bw = pw - 56, bh = 52;
-    var bx = state.W / 2 - bw / 2, by = py + 84;
-    box(ctx, bx, by, bw, bh, 10, C.gold, null);
-    txt(ctx, '特殊牌开局（4×3 / 4×A / 4×2 + ♦4）', state.W / 2, by + bh / 2, 17, '#101f33', 'center', 600);
-    hits.push({ x: bx, y: by, w: bw, h: bh, act: 'testHand' });
-
-    by += bh + 12;
-    box(ctx, bx, by, bw, bh, 10, C.btn, C.panelLine);
-    txt(ctx, '进贡流程演示', state.W / 2, by + bh / 2, 17, C.text, 'center');
-    hits.push({ x: bx, y: by, w: bw, h: bh, act: 'testTribute' });
-
-    by += bh + 12;
-    box(ctx, bx, by, bw, 44, 10, C.btn, C.panelLine);
-    txt(ctx, '关闭', state.W / 2, by + 22, 16, C.text, 'center');
-    hits.push({ x: bx, y: by, w: bw, h: 44, act: 'testMenu' });
-  }
+  // ---------- 测试模式小面板已移除：正式产品只有联机入口 ----------
 
   function toast(ctx, S, L) {
     var w = 420, h = 54;
@@ -4403,19 +4368,13 @@ module.exports = function (B) {
       else txt(ctx, '局数与规则由房主设定 · 纯积分娱乐，无充值无兑换', state.W / 2, py + 258, 12, C.dim, 'center');
 
       var cy2 = py + ph - 58;
-      box(ctx, px + 40, cy2, 200, 42, 10, C.gold, null);
-      txt(ctx, '创建', px + 140, cy2 + 21, 17, '#101f33', 'center', 600);
-      hits.push({ x: px + 40, y: cy2, w: 200, h: 42, act: 'netCfgConfirm' });
-      box(ctx, px + 258, cy2, 140, 42, 10, C.btn, C.panelLine);
-      txt(ctx, '返回', px + 328, cy2 + 21, 16, C.text, 'center');
-      hits.push({ x: px + 258, y: cy2, w: 140, h: 42, act: 'netCancel' });
-
-      // 测试开关：开局直接进贡，方便检验抽牌流程
-      var tOn = !!RC.testTribute;
-      box(ctx, px + 410, cy2, 206, 42, 10, tOn ? C.gold : C.btn, tOn ? null : C.panelLine);
-      txt(ctx, (tOn ? '● ' : '○ ') + '开局即进贡', px + 513, cy2 + 21, 12.5,
-        tOn ? '#101f33' : C.text, 'center', tOn ? 600 : 400);
-      hits.push({ x: px + 410, y: cy2, w: 206, h: 42, act: 'cfgSet', key: 'testTribute', v: !tOn });
+      var bx = px + (pw - 476) / 2;
+      box(ctx, bx, cy2, 300, 42, 10, C.gold, null);
+      txt(ctx, '创建', bx + 150, cy2 + 21, 17, '#101f33', 'center', 600);
+      hits.push({ x: bx, y: cy2, w: 300, h: 42, act: 'netCfgConfirm' });
+      box(ctx, bx + 316, cy2, 160, 42, 10, C.btn, C.panelLine);
+      txt(ctx, '返回', bx + 396, cy2 + 21, 16, C.text, 'center');
+      hits.push({ x: bx + 316, y: cy2, w: 160, h: 42, act: 'netCancel' });
       return;
     }
 
@@ -4983,7 +4942,7 @@ module.exports = function (B) {
     box(ctx, px, py, pw, ph, 16, C.panel, C.panelLine);
     txt(ctx, '对局菜单', state.W / 2, py + 46, 22, C.gold, 'center', 600);
     var st = S.stats || {};
-    txt(ctx, (S.mode === 'online' ? '联机 · 房间 ' + (S.room || '-') : '试玩 · 三家 AI') +
+    txt(ctx, (S.mode === 'online' ? '联机 · 房间 ' + (S.room || '-') : '本地预览') +
       ' · 第 ' + Math.max(1, S.round) + '/' + S.rounds + ' 局 · 战绩 ' + (st.wins || 0) + ' 胜',
       state.W / 2, py + 72, 13, C.dim, 'center');
 
@@ -5050,7 +5009,7 @@ module.exports = function (B) {
     hits.push({ x: state.W / 2 + 10, y: by, w: bw, h: bh, act: 'askNo' });
   }
 
-  return { tribute, settle, menu, summary, testPanel, toast, lobbyPanel, roomPanel, chatName, chatPanel, propMenu, chatBubbles, remainByRank, recordStrip, toolButton, toolsDrawer, statsPanel, replayPanel, cardLine, guidePanel, pausePanel, askPanel };
+  return { tribute, settle, menu, summary, toast, lobbyPanel, roomPanel, chatName, chatPanel, propMenu, chatBubbles, remainByRank, recordStrip, toolButton, toolsDrawer, statsPanel, replayPanel, cardLine, guidePanel, pausePanel, askPanel };
 };
 });
 
@@ -5091,7 +5050,6 @@ define("js/views.js", function (require, module, exports) {
   var state = B.state;
   var statsPanel = P.statsPanel;
   var summary = P.summary;
-  var testPanel = P.testPanel;
   var toast = P.toast;
   var toolsDrawer = P.toolsDrawer;
   var tribute = P.tribute;
@@ -5152,7 +5110,6 @@ define("js/views.js", function (require, module, exports) {
     if (S.pauseOpen) pausePanel(ctx, S, L, hits);
     if (S.statsOpen) statsPanel(ctx, S, L, hits);
     if (S.replayOpen) replayPanel(ctx, S, L, hits);
-    if (S.testMenu) testPanel(ctx, S, L, hits);
     if (S.guideOpen) guidePanel(ctx, S, L, hits);
     if (S.ask) askPanel(ctx, S, L, hits);
     if (S.toast) toast(ctx, S, L);
@@ -5167,24 +5124,19 @@ define("js/views.js", function (require, module, exports) {
 
 });
 
-define("js/app.js", function (require, module, exports) {
-// 游戏逻辑 + 触屏交互：微信小游戏与浏览器预览共用
-(function () {
-  var P = require('./platform.js');
-  var V = require('./views.js');
-  var SFX = require('./audio.js');
-  var GX = require('./engine/index.js');
-  var NET = require('./net.js');
+define("js/app-state.js", function (require, module, exports) {
+// 全局游戏状态与常量
+// 说明：状态只在 app.js 里推进；views 层自己的共享绘制状态在 views/base.js 的 state 中。
+const SEAT_NAMES = ['你', '西家', '北家', '东家'];
+const SUIT = ['♦', '♣', '♥', '♠'];
+const RANK_TXT = { 11: 'J', 12: 'Q', 13: 'K', 14: 'A' };
+const TURN_SECONDS = 20;
 
-  var SEAT_NAMES = ['你', '西家', '北家', '东家'];
-  var SUIT = ['♦', '♣', '♥', '♠'];
-  var RANK_TXT = { 11: 'J', 12: 'Q', 13: 'K', 14: 'A' };
-  var TURN_SECONDS = 20;
-
-  var S = {
-    cfg: GX.Rules.resolve(),
+function createState(cfg) {
+  return {
+    cfg: cfg,
     rounds: 8,
-    roomCfg: { tributeTier: 'heavy', turnSeconds: 20, teamHint: 'none', testTribute: false },
+    roomCfg: { tributeTier: 'heavy', turnSeconds: 20, teamHint: 'none' },
     round: 0,
     scores: [0, 0, 0, 0],
     game: null,
@@ -5194,7 +5146,6 @@ define("js/app.js", function (require, module, exports) {
     hint: '',
     tribute: null,
     busy: false,
-    level: 1,
     timer: { id: null, left: 0 },
     toast: '',
     summary: false,
@@ -5221,34 +5172,64 @@ define("js/app.js", function (require, module, exports) {
     chatTab: 'emoji',
     chatT0: 0,
     chatTarget: 1,
-    propMenu: null,    // 点对手头像弹出的快捷道具面板：{rel}
-    propFxs: [],       // 可叠加的道具动画：[{from,target,prop,t0}]
+    propMenu: null,
+    propFxs: [],
     // 辅助与面板
-    auto: false,          // 托管
+    auto: false,
     autoPending: false,
-    hintIdx: 0,           // 提示候选轮换游标
-    recordOpen: false,    // 记牌器
-    toolsOpen: false,     // 更多（工具抽屉）
-    pauseOpen: false,     // 对局内菜单（返回主界面 / 托管 / 引导 …）
-    statsOpen: false,     // 战绩
-    replayOpen: false,    // 复盘
-    guideOpen: false,     // 新手引导
+    hintIdx: 0,
+    recordOpen: false,
+    toolsOpen: false,
+    pauseOpen: false,
+    statsOpen: false,
+    replayOpen: false,
+    guideOpen: false,
     guidePage: 0,
     vibOn: true,
-    skin: 0,              // 牌背皮肤
-    stats: null,          // 本地战绩
-    replay: [],           // 本局出牌序列（复盘用）
-    rejoin: null,         // {room, key} 断线重连凭据
+    skin: 0,
+    stats: null,
+    replay: [],
+    rejoin: null,
     reconnecting: false,
-    leaving: false,       // 主动离开：不触发重连
+    leaving: false,
     reconnectTries: 0,
-    lastChatTs: 0,        // 最近一次播过提示音的发言
+    lastChatTs: 0,
     streakNow: 0,
     lastSettleKey: '',
     guideDone: false,
     musicOn: false,
-    ask: null             // 二次确认弹窗：null / {kind:'exit'} / {kind:'dissolve'}
+    ask: null,
+    // 仅浏览器预览 / 无头测试使用；正式联机不暴露
+    testDeck: false
   };
+}
+
+module.exports = {
+  SEAT_NAMES: SEAT_NAMES,
+  SUIT: SUIT,
+  RANK_TXT: RANK_TXT,
+  TURN_SECONDS: TURN_SECONDS,
+  createState: createState
+};
+
+});
+
+define("js/app.js", function (require, module, exports) {
+// 游戏逻辑 + 触屏交互：微信小游戏与浏览器预览共用
+(function () {
+  var P = require('./platform.js');
+  var V = require('./views.js');
+  var SFX = require('./audio.js');
+  var GX = require('./engine/index.js');
+  var NET = require('./net.js');
+
+  var STATE = require('./app-state.js');
+  var SEAT_NAMES = STATE.SEAT_NAMES;
+  var SUIT = STATE.SUIT;
+  var RANK_TXT = STATE.RANK_TXT;
+  var TURN_SECONDS = STATE.TURN_SECONDS;
+
+  var S = STATE.createState(GX.Rules.resolve());
 
   var toastTimer = null;
   // 仅浏览器预览支持 ?auto=1：南家也交给 AI，用来自测整局流程
@@ -5525,7 +5506,7 @@ define("js/app.js", function (require, module, exports) {
     setTimeout(function () {
       if (!S.game || S.game.over) { S.busy = false; P.markDirty(); return; }
       var p = S.game.turn;
-      var action = S.level === 0 ? GX.AI.decide(S.game, p) : GX.AI2.decide(S.game, p, S.level);
+      var action = GX.AI2.decide(S.game, p);
       if (action.type === 'play') {
         GX.Table.play(S.game, p, action.cards);
         recordRow(p, action.cards, false);
@@ -6172,7 +6153,6 @@ define("js/app.js", function (require, module, exports) {
     S.chatT0 = 0;
     S.propMenu = null;
     S.propFxs = [];
-    S.testMenu = false;
     S.testDeck = false;
     P.markDirty();
   }
@@ -6220,7 +6200,7 @@ define("js/app.js", function (require, module, exports) {
       t: 'quick',
       name: myName(),
       rounds: 8,
-      cfg: { tributeTier: 'heavy', turnSeconds: 20, teamHint: 'none', testTribute: false }
+      cfg: { tributeTier: 'heavy', turnSeconds: 20, teamHint: 'none' }
     };
     if (ready) NET.send(msg); else S.pending = msg;
     P.markDirty();
@@ -6518,9 +6498,9 @@ define("js/app.js", function (require, module, exports) {
     P.markDirty();
   }
 
-  // ---------- 试玩/预览开局（正式产品不提供入口，只保留给无头测试与 demo）----------
+  // ---------- 预览/无头测试开局（正式产品不提供入口）----------
   function newMatch() {
-    S.mode = 'solo';
+    S.mode = 'preview';
     clearTurnTimer();
     clearTributeTimer();
     SFX.flush();
@@ -6625,7 +6605,7 @@ define("js/app.js", function (require, module, exports) {
     S.deal = null;
     if (!S.game) return;
 
-    if (S.mode === 'solo' && S.round >= 2 && S.cfg.tributeEnabled && S.lastResult) {
+    if (S.mode === 'preview' && S.round >= 2 && S.cfg.tributeEnabled && S.lastResult) {
       var plan = GX.Tribute.plan(S.lastResult, S.cfg);
       if (!plan.skip && plan.count > 0) {
         S.tribute = {
@@ -7121,7 +7101,6 @@ define("js/app.js", function (require, module, exports) {
       else if (h.key === 'tribute') S.roomCfg.tributeTier = h.v;
       else if (h.key === 'seconds') S.roomCfg.turnSeconds = h.v;
       else if (h.key === 'hint') S.roomCfg.teamHint = h.v;
-      else if (h.key === 'testTribute') S.roomCfg.testTribute = h.v;
       P.markDirty();
       return;
     }
@@ -7314,17 +7293,6 @@ define("js/app.js", function (require, module, exports) {
     if (h.act === 'hint') { doHint(); return; }
     if (h.act === 'drawSeat') { drawFromSeat(h.p); return; }
     if (h.act === 'pullCard') { pullOne(h.p, h.idx); return; }
-    if (h.act === 'testTribute') { S.testMenu = false; demoPullTest(); return; }
-    if (h.act === 'testMenu') { S.testMenu = !S.testMenu; P.markDirty(); return; }
-    if (h.act === 'testHand') {
-      // 测试模式：单机新局，主视角固定 4×3 / 4×A / 4×2 + ♦4
-      S.testMenu = false;
-      S.testDeck = true;
-      S.mode = 'solo';
-      S.game = null;
-      newMatch();
-      return;
-    }
     if (h.act === 'confirmReturn') { confirmReturn(); return; }
     if (h.act === 'toMenu') {
       // 联机总结页点「回到开始界面」必须真正退房：只改本地 phase 会留下幽灵座位，
@@ -7333,7 +7301,6 @@ define("js/app.js", function (require, module, exports) {
       clearTurnTimer();
       clearTributeTimer();
       S.phase = 'menu';
-      S.testMenu = false;
       S.testDeck = false;
       S.summary = false;
       S.game = null;
@@ -7343,25 +7310,6 @@ define("js/app.js", function (require, module, exports) {
       return;
     }
     if (h.act === 'next') { onNext(); return; }
-    if (h.act === 'round') {
-      if (S.mode === 'online') { toast('房次由房主设置'); return; }
-      var ro = [8, 12, 16, 24, 32];
-      S.rounds = ro[(ro.indexOf(S.rounds) + 1) % ro.length];
-      toast('场次：' + S.rounds + ' 局（下局生效）');
-      return;
-    }
-    if (h.act === 'tier') {
-      if (S.mode === 'online') { toast('进贡档位由房主设置'); return; }
-      S.cfg.tributeTier = S.cfg.tributeTier === 'heavy' ? 'light' : 'heavy';
-      toast('进贡：' + (S.cfg.tributeTier === 'heavy' ? '重贡 4/2' : '轻贡 2/1') + '（下局生效）');
-      return;
-    }
-    if (h.act === 'level') {
-      if (S.mode === 'online') { toast('联机对手是真人'); return; }
-      S.level = (S.level + 1) % 3;
-      toast('对手：' + ['新手', '普通', '高手'][S.level]);
-      return;
-    }
     if (h.act === 'audio') {
       S.audioOn = SFX.toggle();
       toast(S.audioOn ? '音效已开' : '音效已关');
@@ -7454,7 +7402,7 @@ define("js/app.js", function (require, module, exports) {
     if (typeof window !== 'undefined' && window.location &&
       /demo=tributeSeq/.test(window.location.search || '')) {
       // 预览用：真实走一遍第 2 局的进贡分步流程（真人不是赢家）
-      S.mode = 'solo';
+      S.mode = 'preview';
       S.rounds = 8;
       S.cfg.tributeEnabled = true;
       S.cfg.tributeTier = 'heavy';
@@ -7470,7 +7418,7 @@ define("js/app.js", function (require, module, exports) {
         /demo=testHand/.test(window.location.search || '')) {
       // 预览/真机用：直接进测试模式（主视角 4×3 / 4×A / 4×2 + ♦4）
       S.testDeck = true;
-      S.mode = 'solo';
+      S.mode = 'preview';
       newMatch();
       return;
     }
@@ -7692,7 +7640,7 @@ define("js/app.js", function (require, module, exports) {
 
   // 仅预览用：开局直接进贡（可交互：点座位 → 摊牌 → 点牌背 → 还贡）
   function demoPullTest() {
-    S.mode = 'solo';
+    S.mode = 'preview';
     S.round = 2;
     S.rounds = 8;
     S.cfg.tributeEnabled = true;

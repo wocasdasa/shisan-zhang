@@ -12,6 +12,7 @@ const items = [
   { src: 'minigame/project.config.json', zip: 'minigame/project.config.json' },
   { src: 'minigame/README.md', zip: 'minigame/README.md' },
   { src: 'minigame/js', zip: 'minigame/js', dir: true },
+  { src: 'minigame/cloudfunctions', zip: 'minigame/cloudfunctions', dir: true },
   { src: 'server', zip: 'server', dir: true },
   { src: 'engine', zip: 'engine', dir: true },
   { src: 'tools/wsclient.js', zip: 'tools/wsclient.js' },

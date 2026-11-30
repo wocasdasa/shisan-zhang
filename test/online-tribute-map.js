@@ -1,8 +1,8 @@
-// Task 5 无头验证：联机 online 进贡映射（pairQuota/drawnFrom）+ 抽排"已满/剩X/Y"显示与热区抑制
+// 联机进贡映射无头回归：pairQuota/drawnFrom + 抽排“已满/剩X/Y”显示与热区抑制
 // 场景：A 独食抽牌方向（winners=1，多败方行，cap/got 生效、抽满置灰无热区）
-//       B 独食被抽方向（winners=3，单排，跨胜方合计不得置灰，保持"N 张"）
+//       B 独食被抽方向（winners=3，单排，跨胜方合计不得置灰，保持“N 张”）
 //       C 2v2（pairQuota=null，行为不变）  D 旧后端（不下发 pairQuota，行为不变）
-// 用法：node tools/check-task5-online-map.js（exit 0=PASS）
+// 用法：node test/online-tribute-map.js（exit 0=PASS）
 const fs = require('fs');
 const path = require('path');
 
@@ -11,7 +11,8 @@ const FILES = [
   'js/engine/cards.js', 'js/engine/rules.js', 'js/engine/camp.js', 'js/engine/info.js',
   'js/engine/hand.js', 'js/engine/moves.js', 'js/engine/table.js',
   'js/engine/ai.js', 'js/engine/ai2.js', 'js/engine/settle.js', 'js/engine/tribute.js',
-  'js/engine/index.js', 'js/audio.js', 'js/net.js', 'js/platform.js', 'js/views/base.js', 'js/views/table.js', 'js/views/panels.js', 'js/views.js', 'js/app.js'
+  'js/engine/index.js', 'js/audio.js', 'js/net.js', 'js/platform.js', 'js/views/base.js',
+  'js/views/table.js', 'js/views/panels.js', 'js/views.js', 'js/app-state.js', 'js/app.js'
 ];
 
 // ---- 浏览器环境打平 ----
@@ -389,6 +390,5 @@ function run() {
   if (fails.length) { lines.push('FAILURES:'); fails.forEach(f => lines.push(' - ' + f)); }
   else lines.push('CHECK-PASS');
   console.log(lines.join('\n'));
-  fs.writeFileSync(path.join(__dirname, 'check-task5-result.txt'), lines.join('\n'), 'utf8');
   process.exit(fails.length ? 1 : 0);
 }

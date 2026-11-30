@@ -24,34 +24,13 @@ module.exports = function (B) {
     txt(ctx, '十三张·独食', 24, 44, 26, C.gold, 'left', 600);
     var online = S.mode === 'online';
     // 副标题收在标题正下方，左侧整块留给标题，右上角留给功能 chip
-    txt(ctx, online ? ('联机' + (S.room ? ' · 房间 ' + S.room : ' · 未连接')) : '试玩 · 三家 AI',
+    txt(ctx, online ? ('联机' + (S.room ? ' · 房间 ' + S.room : ' · 未连接')) : '本地预览 · 不参与正式联机',
       26, 66, 14, online ? C.gold : C.dim, 'left', 400);
     // 房间状态只做展示；离开牌桌统一走「主界面」二次确认，避免误触掉线
 
     var y = 26, h = 44, gap = 8, rad = 22, fs = 15;
     var x = state.W - 24;
-    // 场次/对手/进贡/重开都是本地单机遗留；联机房间里的规则由房主在创建时设定，牌桌上不再出现
-    if (!online) {
-      x -= 78;
-      box(ctx, x, y, 78, h, rad, C.btn, C.panelLine);
-      txt(ctx, '重开', x + 39, y + h / 2, fs, C.text);
-      hits.push({ x: x, y: y, w: 78, h: h, act: 'newMatch' });
-
-      x -= gap + 86;
-      box(ctx, x, y, 86, h, rad, C.btn, C.panelLine);
-      txt(ctx, ['新手', '普通', '高手'][S.level] || '普通', x + 43, y + h / 2, fs, C.text);
-      hits.push({ x: x, y: y, w: 86, h: h, act: 'level' });
-
-      x -= gap + 86;
-      box(ctx, x, y, 86, h, rad, C.btn, C.panelLine);
-      txt(ctx, S.cfg.tributeTier === 'heavy' ? '重贡' : '轻贡', x + 43, y + h / 2, fs, C.text);
-      hits.push({ x: x, y: y, w: 86, h: h, act: 'tier' });
-
-      x -= gap + 78;
-      box(ctx, x, y, 78, h, rad, C.btn, C.panelLine);
-      txt(ctx, S.rounds + '局', x + 39, y + h / 2, fs, C.text);
-      hits.push({ x: x, y: y, w: 78, h: h, act: 'round' });
-    }
+    // 牌桌上不再提供本地场次/对手/进贡/重开/测试入口；联机规则由房主创建房间时设置
 
     // 音效开关
     x -= gap + 78;
@@ -60,14 +39,6 @@ module.exports = function (B) {
       on ? C.panelLine : 'rgba(216,179,106,0.12)');
     txt(ctx, on ? '音效' : '静音', x + 39, y + h / 2, fs, on ? C.text : C.dim);
     hits.push({ x: x, y: y, w: 78, h: h, act: 'audio' });
-
-    // 测试入口只在试玩/预览里出现；正式联机牌桌不暴露调试面板
-    if (!online) {
-      x -= gap + 78;
-      box(ctx, x, y, 78, h, rad, 'rgba(216,179,106,0.16)', C.goldDim);
-      txt(ctx, '测试', x + 39, y + h / 2, fs, C.gold);
-      hits.push({ x: x, y: y, w: 78, h: h, act: 'testMenu' });
-    }
 
     // 第二排：辅助工具（托管 / 记牌 / 更多），右对齐，避开左侧标题与副标题
     var y2 = 72, h2 = 36, fs2 = 14, rad2 = 18, gap2 = 8;
@@ -144,7 +115,7 @@ module.exports = function (B) {
     if (ds && p === 0) count = Math.min(count, ds.arrived[0]);
 
     var rc = g ? (g.players[p].revealedCards || []) : [];
-    // 联机视图里的身份牌是 {r:n} 对象，单机是数字：统一取 rank 值
+    // 联机视图里的身份牌是 {r:n} 对象，本地预览是数字：统一取 rank 值
     var rcRank = function (x) { return (x && typeof x === 'object') ? x.r : x; };
     var lone = rc.some(function (x) { return rcRank(x) === 3; }) &&
       rc.some(function (x) { return rcRank(x) === 14; });
@@ -253,7 +224,7 @@ module.exports = function (B) {
     if (lone) {
       txt(ctx, '独食', rect.x + rect.w - 8, rect.y + 12, 11, '#e8b0ae', 'right', 700);
     }
-    // 队友提示：联机由服务端按房规下发 team；单机在这里按「关闭/出牌后/常显」自己算
+    // 队友提示：联机由服务端按房规下发 team；本地预览在这里按「关闭/出牌后/常显」自己算
     var showMate = false;
     if (S.mode === 'online') {
       showMate = !!(S.seats && S.seats[p] && S.seats[p].team === 0 && p !== 0);
@@ -284,11 +255,31 @@ module.exports = function (B) {
     });
   }
 
+  // 道具命中后目标座位轻抖；只影响绘制，不改热区语义
+  function propSeatShake(S, p) {
+    var list = S.propFxs || [];
+    var now = Date.now();
+    var off = 0;
+    for (var i = 0; i < list.length; i++) {
+      var fx = list[i];
+      if (fx.target !== p) continue;
+      var dt = now - fx.t0;
+      var q = (dt - 620) / 560;
+      if (q < 0 || q >= 1) continue;
+      off += Math.sin(q * Math.PI * 5) * 4 * (1 - q);
+    }
+    return Math.max(-5, Math.min(5, off));
+  }
+
   function seats(ctx, S, L, hits) {
     for (var p = 0; p < 4; p++) {
       if (p === 0 && S.phase === 'tribute') continue; // 进贡面板会盖住南家座位
       var rect = L.seats[SEAT_POS[p]];
+      var shk = propSeatShake(S, p);
+      ctx.save();
+      if (shk) ctx.translate(shk, 0);
       seatPlate(ctx, S, p, rect, hits);
+      ctx.restore();
       // 联机只有当前轮到的那位胜方能抽（2v2 两名真人胜方时，不轮到的别亮金框；
       // 服务端 drawingSeat!==seat 会静默丢弃，亮框只会让人以为点了没反应）
       var TR0 = S.tribute;
