@@ -1725,8 +1725,11 @@ define("js/net.js", function (require, module, exports) {
   var cloudRoom = '';
   var pollTimer = null;
   var lastStateJson = '';
-  var inFlight = false;
+  // 每次进房/退房/重连都会 +1：旧房间迟到的 state/joined 回包不能再改新房间
+  var roomSeq = 0;
+  var inFlightRoom = '';
   var cloudFails = 0;
+  var missingCount = 0;
   var POLL_MS = 800;
 
   function defaultUrl() {
@@ -1824,14 +1827,26 @@ define("js/net.js", function (require, module, exports) {
   }
 
   function pollOnce() {
-    if (!cloudRoom || inFlight) return;
-    inFlight = true;
-    cloudCall('state').then(function (res) {
-      inFlight = false;
+    if (!cloudRoom || inFlightRoom === cloudRoom) return;
+    var askedRoom = cloudRoom;
+    var seq = roomSeq;
+    inFlightRoom = askedRoom;
+    cloudCall('state', { room: askedRoom }).then(function (res) {
+      if (inFlightRoom === askedRoom) inFlightRoom = '';
+      // 退房/换房/重连之后才回来的旧回包：直接丢弃，别把新房间清掉
+      if (seq !== roomSeq || askedRoom !== cloudRoom) return;
       if (!res) return;
       if (res.t === 'err') {
         // 房间被解散/座位被清掉：这不是网络断线，直接把玩家送回大厅
         if (res.code === 'roomMissing' || res.code === 'notInRoom') {
+          // quick 建完房马上查，云数据库偶尔会晚一拍才读到新文档；
+          // roomMissing 连续两次（约 0.8 秒）才认定房间真的没了，避免刚开局就误踢。
+          if (res.code === 'roomMissing') {
+            missingCount++;
+            if (missingCount < 2) return;
+          }
+          missingCount = 0;
+          roomSeq++;
           cloudRoom = '';
           stopPolling();
           try { wx.removeStorageSync('gx13_room'); } catch (e) {}
@@ -1842,10 +1857,12 @@ define("js/net.js", function (require, module, exports) {
         return;
       }
       if (res.t === 'busy') return;
+      missingCount = 0;
       cloudFails = 0;
       dispatchState(res);
     }).catch(function () {
-      inFlight = false;
+      if (inFlightRoom === askedRoom) inFlightRoom = '';
+      if (seq !== roomSeq || askedRoom !== cloudRoom) return;
       cloudFails++;
       // 偶发一次云函数超时不值得把整桌踢掉；连续 3 次（约 2.4 秒）才交给上层重连
       if (cloudFails >= 3) {
@@ -1870,6 +1887,9 @@ define("js/net.js", function (require, module, exports) {
     cloudMode = true;
     cloudFails = 0;
     lastStateJson = '';
+    roomSeq++;
+    inFlightRoom = '';
+    missingCount = 0;
     stopHeartbeat();
     if (!cloudInit()) {
       queue.length = 0;
@@ -1880,9 +1900,14 @@ define("js/net.js", function (require, module, exports) {
     setTimeout(function () { fire('open'); }, 0);
   }
 
-  function handleCloudJoined(res, rejoin) {
+  function handleCloudJoined(res, rejoin, seq) {
     if (!res || res.t !== 'joined') return false;
+    // 旧房间的 joined 晚到：当前已经退房/换房，不能让它把新房间覆盖掉
+    if (seq !== undefined && seq !== roomSeq) return false;
+    roomSeq++;
     cloudRoom = res.room;
+    inFlightRoom = '';
+    missingCount = 0;
     cloudFails = 0;
     try { wx.setStorageSync('gx13_room', res.room); } catch (e) {}
     if (handlers.message) {
@@ -1894,10 +1919,13 @@ define("js/net.js", function (require, module, exports) {
     return true;
   }
 
-  function handleCloudErr(res) {
+  function handleCloudErr(res, seq) {
     if (!res) return;
+    if (seq !== undefined && seq !== roomSeq) return;
     if (res.t === 'err') {
       if (res.code === 'roomMissing' || res.code === 'notInRoom') {
+        missingCount = 0;
+        roomSeq++;
         cloudRoom = '';
         stopPolling();
         try { wx.removeStorageSync('gx13_room'); } catch (e) {}
@@ -1909,6 +1937,7 @@ define("js/net.js", function (require, module, exports) {
       return;
     }
     if (res.t === 'roomClosed') {
+      roomSeq++;
       cloudRoom = '';
       stopPolling();
       try { wx.removeStorageSync('gx13_room'); } catch (e) {}
@@ -1934,19 +1963,25 @@ define("js/net.js", function (require, module, exports) {
       } else {
         extra.room = obj.room || cloudRoom;
       }
+      var seq = roomSeq;
       cloudCall(t, extra).then(function (res) {
         if (!res) return;
-        if (res.t === 'joined') { handleCloudJoined(res, t === 'rejoin'); return; }
-        handleCloudErr(res);
+        if (res.t === 'joined') { handleCloudJoined(res, t === 'rejoin', seq); return; }
+        handleCloudErr(res, seq);
       }).catch(function () {
+        if (seq !== roomSeq) return;
         if (handlers.message) handlers.message({ t: 'err', msg: '云开发调用失败，请确认 gx13 云函数已上传' });
       });
       return;
     }
 
     if (t === 'leave') {
-      cloudCall('leave').catch(function () {});
+      var leavingRoom = cloudRoom;
+      roomSeq++;
       cloudRoom = '';
+      inFlightRoom = '';
+      missingCount = 0;
+      cloudCall('leave', { room: leavingRoom }).catch(function () {});
       stopPolling();
       try { wx.removeStorageSync('gx13_room'); } catch (e) {}
       return;
@@ -1974,12 +2009,19 @@ define("js/net.js", function (require, module, exports) {
       room: obj.room,
       key: obj.key
     };
+    var seq = roomSeq;
     cloudCall(t, payload).then(function (res) {
       if (!res) return;
-      if (res.t === 'joined') { handleCloudJoined(res, t === 'rejoin'); return; }
-      if (res.t === 'state') { dispatchState(res); startPolling(); return; }
-      handleCloudErr(res);
+      if (res.t === 'joined') { handleCloudJoined(res, t === 'rejoin', seq); return; }
+      if (res.t === 'state') {
+        if (seq !== roomSeq) return;
+        dispatchState(res);
+        startPolling();
+        return;
+      }
+      handleCloudErr(res, seq);
     }).catch(function () {
+      if (seq !== roomSeq) return;
       if (handlers.message) handlers.message({ t: 'err', msg: '云开发调用失败，请确认 gx13 云函数已上传' });
     });
   }
@@ -2048,6 +2090,9 @@ define("js/net.js", function (require, module, exports) {
     var wasOpen = open;
     open = false;
     queue.length = 0;
+    roomSeq++;
+    inFlightRoom = '';
+    missingCount = 0;
     stopPolling();
     stopHeartbeat();
     try {
