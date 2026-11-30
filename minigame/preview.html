@@ -2946,47 +2946,152 @@ module.exports = function () {
     if (k && k !== 'single' && label !== k) banner(ctx, label, p, L);
   }
 
-  function drawPropEmoji(ctx, prop, x, y, size, alpha) {
+  function drawPropEmoji(ctx, prop, x, y, size, alpha, rot) {
     var icon = { egg: '🥚', tomato: '🍅', flower: '💐' }[prop] || '🎁';
+    drawEmoji(ctx, icon, x, y, size, alpha, rot);
+  }
+
+  function drawEmoji(ctx, icon, x, y, size, alpha, rot) {
     ctx.save();
     ctx.globalAlpha = alpha == null ? 1 : alpha;
+    ctx.translate(x, y);
+    if (rot) ctx.rotate(rot);
     ctx.font = size + 'px "PingFang SC", "Microsoft YaHei", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.shadowColor = 'rgba(0,0,0,0.55)';
     ctx.shadowBlur = 12;
-    ctx.fillText(icon, x, y);
+    ctx.fillText(icon, 0, 0);
     ctx.restore();
   }
 
-  // 房内道具：从发送者座位沿抛物线飞向目标座位（不设冷却，最近一次飞行即可）
-  function propFx(ctx, S, L) {
-    var fx = S.propFx;
-    if (!fx) return;
-    var p = (Date.now() - fx.t0) / 820;
-    if (p < 0 || p >= 1) return;
+  // 道具落点：对手头像圆心的上半部，也就是“砸到头上”的位置
+  function propHeadOf(rect) {
+    var ar = Math.min(20, Math.max(14, Math.floor(rect.h / 2) - 6));
+    return {
+      x: rect.x + 8 + ar,
+      y: rect.y + rect.h / 2 - ar * 0.36,
+      r: ar
+    };
+  }
+
+  function propImpact(ctx, prop, x, y, q) {
+    if (q < 0 || q >= 1) return;
+    var alpha = Math.max(0, 1 - q);
+    if (prop === 'flower') {
+      // 送花：花瓣/花束绕着头像转一圈，再向外散开
+      ring(ctx, x, y, 54, q, '255,170,210');
+      for (var i = 0; i < 8; i++) {
+        var a = q * Math.PI * 2 * 1.6 + i * Math.PI / 4;
+        var rr = 34 * (1 - q * 0.18);
+        drawEmoji(ctx, i % 2 ? '🌸' : '💐',
+          x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.55,
+          16 + 5 * (1 - q), alpha, a + Math.PI / 2);
+      }
+      return;
+    }
+
+    var egg = prop === 'egg';
+    // 命中瞬间的亮光
+    if (q < 0.3) {
+      ctx.save();
+      ctx.globalAlpha = 0.55 * (1 - q / 0.3);
+      ctx.fillStyle = egg ? '#ffe9a8' : '#ff8b7a';
+      ctx.beginPath();
+      ctx.arc(x, y, 26 + 18 * q, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    ring(ctx, x, y, egg ? 52 : 58, q, egg ? '255,232,160' : '255,128,100');
+    burst(ctx, x, y, q, egg ? 18 : 24, egg ? 66 : 76, egg ? '255,238,180' : '255,112,84');
+    // 蛋壳/番茄汁：压扁的色块，从命中点向外摊开
+    ctx.save();
+    ctx.globalAlpha = 0.8 * alpha;
+    ctx.translate(x, y + 5);
+    ctx.scale(1, 0.62);
+    ctx.fillStyle = egg ? 'rgba(255,207,74,0.94)' : 'rgba(225,55,42,0.92)';
+    ctx.beginPath();
+    ctx.arc(0, 0, (egg ? 16 : 20) * (0.4 + q * 0.9), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    if (egg) {
+      // 两瓣蛋壳向外翻开
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.globalAlpha = Math.max(0, 0.95 - q);
+      for (var s = -1; s <= 1; s += 2) {
+        ctx.save();
+        ctx.rotate(s * (0.35 + q * 0.7));
+        ctx.translate(s * (7 + 16 * q), -6 - 8 * q);
+        ctx.scale(1, 0.62);
+        ctx.fillStyle = 'rgba(255,255,244,0.96)';
+        ctx.beginPath();
+        ctx.arc(0, 0, 10 - q * 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255,236,180,0.6)';
+        ctx.beginPath();
+        ctx.arc(-2, 0, 5 - q * 1.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
+    } else {
+      // 番茄籽/汁滴向四周溅开
+      ctx.save();
+      for (var k2 = 0; k2 < 10; k2++) {
+        var ka2 = k2 * Math.PI / 5 + 0.18;
+        var kd2 = 22 + 26 * q;
+        ctx.globalAlpha = 0.85 * alpha;
+        ctx.fillStyle = k2 % 2 ? 'rgba(255,214,140,0.9)' : 'rgba(238,74,54,0.9)';
+        ctx.beginPath();
+        ctx.arc(x + Math.cos(ka2) * kd2, y + Math.sin(ka2) * kd2 * 0.55,
+          3.6 * (1 - q) + 1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+    // 命中那一下的“爆”字冲击
+    if (q < 0.55) {
+      drawEmoji(ctx, '💥', x, y, 28 + 22 * q, 1 - q * 1.7, (q - 0.5) * 0.5);
+    }
+  }
+
+  function drawPropFxOne(ctx, fx, L, now) {
+    var dt = now - (fx.t0 || 0);
+    if (dt < 0 || dt >= 1400) return;
     var from = (typeof fx.from === 'number' && fx.from >= 0 && fx.from <= 3) ? fx.from : 0;
     var target = (typeof fx.target === 'number' && fx.target >= 0 && fx.target <= 3) ? fx.target : 2;
     var a = L.seats[SEAT_POS[from]], b = L.seats[SEAT_POS[target]];
+    if (!a || !b) return;
     var x0 = a.x + a.w / 2, y0 = a.y + a.h / 2;
-    var x1 = b.x + b.w / 2, y1 = b.y + b.h / 2;
+    var head = propHeadOf(b);
+    var x1 = head.x, y1 = head.y;
     var mx = (x0 + x1) / 2;
     var my = Math.min(y0, y1) - Math.max(80, Math.abs(x1 - x0) * 0.22);
+    var p = Math.min(1, dt / 680);
     var e = easeOut(p);
     var x = (1 - e) * (1 - e) * x0 + 2 * (1 - e) * e * mx + e * e * x1;
     var y = (1 - e) * (1 - e) * y0 + 2 * (1 - e) * e * my + e * e * y1;
-    // 飞行尾迹，让快速连发也能看清方向
-    for (var i = 1; i <= 3; i++) {
-      var q = Math.max(0, e - i * 0.08);
-      var tx = (1 - q) * (1 - q) * x0 + 2 * (1 - q) * q * mx + q * q * x1;
-      var ty = (1 - q) * (1 - q) * y0 + 2 * (1 - q) * q * my + q * q * y1;
-      drawPropEmoji(ctx, fx.prop, tx, ty, 16, 0.22 * (1 - p));
+    if (dt < 720) {
+      // 飞行尾迹，快速连点时每一发都能看清方向
+      for (var i = 1; i <= 3; i++) {
+        var q = Math.max(0, e - i * 0.08);
+        var tx = (1 - q) * (1 - q) * x0 + 2 * (1 - q) * q * mx + q * q * x1;
+        var ty = (1 - q) * (1 - q) * y0 + 2 * (1 - q) * q * my + q * q * y1;
+        drawPropEmoji(ctx, fx.prop, tx, ty, 16, 0.22 * (1 - p));
+      }
+      drawPropEmoji(ctx, fx.prop, x, y, 34 + 8 * Math.sin(p * Math.PI), 1, p * 0.5);
     }
-    drawPropEmoji(ctx, fx.prop, x, y, 34 + 8 * Math.sin(p * Math.PI), 1);
-    if (p > 0.72) {
-      var alpha = Math.max(0, (1 - p) / 0.28);
-      drawPropEmoji(ctx, fx.prop, x1, y1 - 16, 20, alpha);
-    }
+    // 620ms 后进入命中表演：蛋/番茄炸开，花绕头一圈
+    var iq = (dt - 620) / 560;
+    if (iq >= 0) propImpact(ctx, fx.prop, x1, y1, iq);
+  }
+
+  // 房内道具：每次点击独立一条动画，互不覆盖，可同时飞/同时炸
+  function propFx(ctx, S, L) {
+    var list = S.propFxs || [];
+    var now = Date.now();
+    for (var i = 0; i < list.length; i++) drawPropFxOne(ctx, list[i], L, now);
   }
 
   function fxOverlay(ctx, S, L, H) {
@@ -3013,9 +3118,9 @@ module.exports = function () {
       return;
     }
     if (S.fxForce !== undefined && S.fxForce !== null) return;
+    propFx(ctx, S, L);
     if (!S.fx) return;
     var now = Date.now();
-    propFx(ctx, S, L);
 
     if (S.fx.playT0) {
       var pk = (now - S.fx.playT0) / 640;
@@ -5117,7 +5222,7 @@ define("js/app.js", function (require, module, exports) {
     chatT0: 0,
     chatTarget: 1,
     propMenu: null,    // 点对手头像弹出的快捷道具面板：{rel}
-    propFx: null,      // {from,target,prop,t0}
+    propFxs: [],       // 可叠加的道具动画：[{from,target,prop,t0}]
     // 辅助与面板
     auto: false,          // 托管
     autoPending: false,
@@ -5174,7 +5279,7 @@ define("js/app.js", function (require, module, exports) {
       (S.fx.identityT0 && now - S.fx.identityT0 < 1000) ||
       (S.fx.settleT0 && now - S.fx.settleT0 < 1020) ||
       (S.fx.loneRevealT0 && now - S.fx.loneRevealT0 < 1700) ||
-      (S.propFx && now - S.propFx.t0 < 900) ||
+      (S.propFxs && S.propFxs.some(function (fx) { return now - fx.t0 < 1400; })) ||
       (S.chatOpen && S.chatT0 && now - S.chatT0 < 220)) P.markDirty();
   }
 
@@ -5550,7 +5655,16 @@ define("js/app.js", function (require, module, exports) {
   }
 
   function playPropFx(from, target, prop) {
-    S.propFx = { from: from, target: target, prop: prop, t0: Date.now() };
+    var now = Date.now();
+    var keep = [];
+    var old = S.propFxs || [];
+    for (var i = 0; i < old.length; i++) {
+      if (now - old[i].t0 < 1400) keep.push(old[i]);
+    }
+    keep.push({ from: from, target: target, prop: prop, t0: now });
+    // 连点也不丢前面的动画；只限制极端情况下同时在场的数量
+    if (keep.length > 12) keep = keep.slice(keep.length - 12);
+    S.propFxs = keep;
     if (target === 0 && S.vibOn) {
       try { if (typeof wx !== 'undefined' && wx.vibrateShort) wx.vibrateShort({ type: 'light' }); } catch (e) {}
     }
@@ -6057,6 +6171,7 @@ define("js/app.js", function (require, module, exports) {
     S.chatTab = 'emoji';
     S.chatT0 = 0;
     S.propMenu = null;
+    S.propFxs = [];
     S.testMenu = false;
     S.testDeck = false;
     P.markDirty();
@@ -7560,6 +7675,17 @@ define("js/app.js", function (require, module, exports) {
       };
       S.phase = 'settle';
       S.fx.settleT0 = Date.now() - 400;
+    }
+    // 预览用：&pfx=1 同时冻结四发道具（蛋命中、番茄命中、花环绕、蛋飞行）
+    if (typeof window !== 'undefined' && window.location &&
+        /pfx=1/.test(window.location.search || '')) {
+      var t0p = Date.now();
+      S.propFxs = [
+        { from: 0, target: 2, prop: 'egg', t0: t0p - 760 },
+        { from: 1, target: 0, prop: 'tomato', t0: t0p - 720 },
+        { from: 2, target: 3, prop: 'flower', t0: t0p - 1000 },
+        { from: 3, target: 2, prop: 'egg', t0: t0p - 380 }
+      ];
     }
     P.markDirty();
   }

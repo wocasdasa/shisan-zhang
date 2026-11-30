@@ -52,7 +52,7 @@
     chatT0: 0,
     chatTarget: 1,
     propMenu: null,    // 点对手头像弹出的快捷道具面板：{rel}
-    propFx: null,      // {from,target,prop,t0}
+    propFxs: [],       // 可叠加的道具动画：[{from,target,prop,t0}]
     // 辅助与面板
     auto: false,          // 托管
     autoPending: false,
@@ -109,7 +109,7 @@
       (S.fx.identityT0 && now - S.fx.identityT0 < 1000) ||
       (S.fx.settleT0 && now - S.fx.settleT0 < 1020) ||
       (S.fx.loneRevealT0 && now - S.fx.loneRevealT0 < 1700) ||
-      (S.propFx && now - S.propFx.t0 < 900) ||
+      (S.propFxs && S.propFxs.some(function (fx) { return now - fx.t0 < 1400; })) ||
       (S.chatOpen && S.chatT0 && now - S.chatT0 < 220)) P.markDirty();
   }
 
@@ -485,7 +485,16 @@
   }
 
   function playPropFx(from, target, prop) {
-    S.propFx = { from: from, target: target, prop: prop, t0: Date.now() };
+    var now = Date.now();
+    var keep = [];
+    var old = S.propFxs || [];
+    for (var i = 0; i < old.length; i++) {
+      if (now - old[i].t0 < 1400) keep.push(old[i]);
+    }
+    keep.push({ from: from, target: target, prop: prop, t0: now });
+    // 连点也不丢前面的动画；只限制极端情况下同时在场的数量
+    if (keep.length > 12) keep = keep.slice(keep.length - 12);
+    S.propFxs = keep;
     if (target === 0 && S.vibOn) {
       try { if (typeof wx !== 'undefined' && wx.vibrateShort) wx.vibrateShort({ type: 'light' }); } catch (e) {}
     }
@@ -992,6 +1001,7 @@
     S.chatTab = 'emoji';
     S.chatT0 = 0;
     S.propMenu = null;
+    S.propFxs = [];
     S.testMenu = false;
     S.testDeck = false;
     P.markDirty();
@@ -2495,6 +2505,17 @@
       };
       S.phase = 'settle';
       S.fx.settleT0 = Date.now() - 400;
+    }
+    // 预览用：&pfx=1 同时冻结四发道具（蛋命中、番茄命中、花环绕、蛋飞行）
+    if (typeof window !== 'undefined' && window.location &&
+        /pfx=1/.test(window.location.search || '')) {
+      var t0p = Date.now();
+      S.propFxs = [
+        { from: 0, target: 2, prop: 'egg', t0: t0p - 760 },
+        { from: 1, target: 0, prop: 'tomato', t0: t0p - 720 },
+        { from: 2, target: 3, prop: 'flower', t0: t0p - 1000 },
+        { from: 3, target: 2, prop: 'egg', t0: t0p - 380 }
+      ];
     }
     P.markDirty();
   }
